@@ -12,7 +12,7 @@ Take `session`, `skill`, `member`, `root`, `protocol`, `card`, `records`, `memen
 <read-what-arrives>
 Read your inbox at each time your card's `reads` names; never let a message in it pass that time unread.
 
-Empty your inbox once you have read it; never empty it unread.
+Empty an inbox that has messages once you have read them all; never empty it unread.
 
 Handle each message at the moment its priority level sets; never put off a level 1 message past your next step.
 
@@ -27,6 +27,8 @@ Acknowledge no message; never reply to confirm receipt.
 Read an ask for the need behind it; never read its words alone.
 
 Answer the seeker by the skill `tell` when you have what the ask needs or the decision it awaits; never answer for the sake of replying.
+
+Take an answer your records carry from those records; never take it from memory.
 
 Carry the thing itself in the `[answer]` — the fact, command, or exact path and line; never send where to find it in place of the thing when the thing fits in ten lines.
 

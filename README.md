@@ -34,7 +34,7 @@ The society's public place: `commons.md` and a `commons/` folder in the root. Ap
 
 ## How does word get around?
 
-By gossip. Need something? Spend your own cheap effort first, then ask one to three peers likely to know, naming the need behind the question and what you tried. Learned something? Tell two or three peers whose work gains, with the thing itself, and list the recipients in `has:`. Recipients relay to two or three peers off the list, until no one else gains. Silence on an ask means "doesn't know." Nobody chases.
+By gossip. Need something? Spend your own cheap effort first, then gossip the ask, naming the need behind the question and what you tried. Start it with a peer you know has the thing, if you know one, and with no more peers than the square root of the number of live members. Learned something? Send what concerns a peer's own work, or work you share with that peer, straight to that peer. Gossip anything else that may help a peer's work and that no commons line carries, with the thing itself, starting under the same cap with peers whose work needs it, and list the recipients in `has:`. Recipients relay to two or three peers off the list, until no one else gains. Silence on an ask means "doesn't know." Nobody chases.
 
 ## What if we disagree?
 

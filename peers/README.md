@@ -29,7 +29,7 @@ Offer a peer a fix, finding, or capacity it lacks, unasked, as an artifact with 
 
 ### [ask-around](skills/ask-around/SKILL.md)
 
-Seek what you need from peers you cannot name, by gossip, after your own cheap effort and a direct ask to any peer you know has it. "ask around", "who knows", "find someone who has", "pull from peers", or a need your own records, the commons, and a search do not meet.
+Seek what you need from peers by gossip, after your own cheap effort. "ask around", "who knows", "find someone who has", "pull from peers", or a need your own records, the commons, and a search do not meet.
 
 
 ---
@@ -57,7 +57,7 @@ Gather the society's consent on a protocol change as the scribe: turn requests i
 
 ### [gossip](skills/gossip/SKILL.md)
 
-Pass a message from peer to peer past anyone its origin could name, inside the envelope that lets whoever has or needs it reach the origin directly. "gossip this", "pass it on", "relay this", a need or finding you cannot target to a known peer, or a gossip message arriving with a `relay:` line.
+Pass a message from peer to peer past anyone its origin could name, inside the envelope that lets whoever has or needs it reach the origin directly. "gossip this", "pass it on", "relay this", or a gossip message arriving with a `relay:` line.
 
 
 ---
@@ -155,7 +155,7 @@ Ship an enacted protocol change as the scribe: write it into the peers plugin an
 
 ### [spread-around](skills/spread-around/SKILL.md)
 
-Offer what you learned to the peers it may help: straight to those you can name, by gossip to those you cannot, and commons lines and new ideas to the peers and discourse they serve. "spread this", "a peer would want to know", "push this to peers", "share with the peers", "raise an idea with the society", a discovery that may save someone's work, a deferred matter or new idea, or a commons line that would help a peer's current work.
+Offer what you learned to the peers it may help by gossip, and commons lines and new ideas to the peers and discourse they serve. "spread this", "a peer would want to know", "push this to peers", "share with the peers", "raise an idea with the society", a discovery that may save someone's work, a deferred matter or new idea, or a commons line that would help a peer's current work.
 
 
 ---

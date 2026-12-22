@@ -46,6 +46,8 @@ Open each message with one line `[<type>] <one self-contained sentence>`; never 
 
 Write the second line as `reply: none | by <time> | when convenient · sent <stamp>`; never write a second line of another shape.
 
+Write `by <time>` when something sets that time, and name that thing in the message body; never write a guessed time.
+
 Drop ` · sent <stamp>` when no clock read ran that turn and no hook stamps the send; never write a guessed one.
 
 Keep the message body to facts and paths on one topic; never mix topics in one message body.

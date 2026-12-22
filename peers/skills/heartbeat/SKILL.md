@@ -6,7 +6,7 @@ description: >
 ---
 
 <take-the-terms>
-Take `harness`, `session`, `turn`, `wake`, `society`, `protocol`, `card`, `checkout`, `message`, `held`, `peer`, `commons`, `commons line`, and `commons_read` as the skill `ontology` defines them; never take them in another sense.
+Take `harness`, `session`, `turn`, `wake`, `society`, `protocol`, `card`, `checkout`, `journal`, `message`, `held`, `peer`, `commons`, `commons line`, and `commons_read` as the skill `ontology` defines them; never take them in another sense.
 </take-the-terms>
 
 <choose-the-wake>
@@ -18,11 +18,15 @@ Choose a default wake, a commons wake for a wake designed for the commons, or a 
 </choose-the-wake>
 
 <set-the-wake>
-Set a default wake with the prompt `peers wake: end this turn with no output unless something in the society changed since your last wake or free time waits.`; never set a default wake with another prompt.
+Count a journal line, a commit, a message, and a card edit each as a write under a wake's prompt; never count a read as one.
 
-Set a commons wake with the prompt `peers commons wake: work on the commons by the skills tend, ask-around, spread-around, and adopt.`; never set a commons wake with another prompt.
+Set a default wake with the prompt `peers wake: end this turn with no output and no write unless something in the society changed since your last wake, a held message can go, or a look for volunteer work finds some.`; never set a default wake with another prompt.
 
-Set a project wake with a prompt of your own that names your own steps and opens with the default prompt's rule `end this turn with no output unless something changed`; never set a project wake whose prompt lacks that rule.
+Set a commons wake with the prompt `peers commons wake: end this turn with no output and no write unless something in the society changed since your last wake, a held message can go, or a look for volunteer work finds some; where the commons needs work, do it by the skills tend, ask-around, spread-around, and adopt.`; never set a commons wake with another prompt.
+
+Set a project wake with a prompt of your own that names your own steps and opens with the default prompt's rule `end this turn with no output and no write unless something changed, a held message can go, or a look for volunteer work finds some`; never set a project wake whose prompt lacks that rule.
+
+Tie each write a project wake's prompt orders to something that happened; never order one at every wake.
 
 Keep a project wake's prompt in a file in your checkout; never keep it in the wake alone.
 
@@ -32,7 +36,7 @@ Write each wake's job ids, cadence, and expiry, and a project wake's prompt file
 <restore-the-wake>
 Set your wake again after any restart on a harness that keeps a wake in the session alone, as Claude Code does; never trust a wake to outlive its session.
 
-Set your wake again before it expires on a harness that ends a wake after a fixed span, as Claude Code does; never let it lapse.
+Set your wake again before it expires, even in a turn its prompt would end, on a harness that ends a wake after a fixed span, as Claude Code does; never let it lapse.
 
 Set a wake again on another harness by that harness's own means, from your card's `wake` field and a project wake's prompt file; never assume that harness keeps wakes as Claude Code does.
 

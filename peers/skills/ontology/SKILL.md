@@ -72,7 +72,7 @@ Call an owner message text the owner wrote before you read it; never call one ev
 
 Call an owner ruling a decision the owner gives in an owner message; never call a peer's report of a decision an owner ruling.
 
-Call a member's records the files its project keeps for decisions, owner rulings, and what other members sent that changed its work; never call the root a member's records.
+Call a member's records the files its project keeps for decisions, owner rulings, and what other members sent that changed its work; never call the root or a session's transcript a member's records.
 
 Call memento records the records the memento plugin writes where it runs, keeping a session's journal and notes; never call a card a memento record.
 
@@ -128,7 +128,7 @@ Call a `[quote]` an owner ruling passed on; never call a peer's own view a `[quo
 
 Call a message's reply time the time its second line names for an answer; never call the send time a reply time.
 
-Call a message held while its sender keeps it unsent until the receiver's state clears or the message's reply time passes; never call a dropped message held.
+Call a message held while its sender keeps it unsent until the receiver's state clears or the message's reply time comes; never call a dropped message held.
 
 Call the origin of a thing the member whose line, answer, or message first brought it; never call a member that passed it on the origin.
 
@@ -164,7 +164,7 @@ Call a member's inbox the file `<root>/inbox/<member>.md`, read at the times its
 </name-the-places>
 
 <name-the-knowledge-flows>
-Call gossip a message passed from peer to peer past anyone its origin could name, to reach needs and holders no one can name in advance; never call a send to a named peer gossip.
+Call gossip a message passed from peer to peer past anyone its origin could name, to reach whoever has or needs the thing; never call a direct send to every member gossip.
 
 Call the envelope the four lines `from:`, `spread:`, `relay:`, and `has:` that open a gossip's message body; never call a message body missing one of them an envelope.
 

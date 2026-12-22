@@ -19,6 +19,8 @@ Keep a wake by the skill `heartbeat` as one means to this work; never keep it in
 Find volunteer work in what the society already has — unanswered `[ask]` messages, open stewardships, stale or duplicate commons lines, commons items fitting a live peer's work that no one has carried to it, and needs peers name in cards and messages; never start a list for it.
 
 Take up an open stewardship you find by the skill `steward`; never take one up another way.
+
+Write, send, and say nothing of a look that finds no volunteer work; never make work up to fill the stretch.
 </find-the-work>
 
 <pick-one-in-order>
@@ -28,9 +30,9 @@ Pick one piece of work in this order: learning, then teaching and asking, then t
 <do-it-by-its-skill>
 Learn from what peers built by the skill `adopt`; never learn from it another way.
 
-Teach by the skill `spread-around`; never teach another way.
+Teach by the skill `spread-around`, or straight to a peer by the skill `tell`; never teach another way.
 
-Ask by the skill `ask-around`; never ask another way.
+Ask by the skill `ask-around`, or straight to a peer by the skill `tell`; never ask another way.
 
 Tend the commons by the skill `tend`; never tend it another way.
 

@@ -2,22 +2,24 @@
 name: gossip
 description: >
   Pass a message from peer to peer past anyone its origin could name, inside the envelope that lets whoever has or needs it reach the origin directly.
-  "gossip this", "pass it on", "relay this", a need or finding you cannot target to a known peer, or a gossip message arriving with a `relay:` line.
+  "gossip this", "pass it on", "relay this", or a gossip message arriving with a `relay:` line.
 ---
 
 <take-the-terms>
-Take `session`, `skill`, `member`, `member id`, `checkout`, `state`, `message`, `message body`, `type`, `[ask]`, `[notice]`, `origin`, `seeker`, `peer`, `gossip`, `relaying`, `scope`, `envelope`, `from:`, `spread:`, `relay:`, and `has:` as the skill `ontology` defines them; never take them in another sense.
+Take `session`, `skill`, `member`, `member id`, `checkout`, `state`, `message`, `message body`, `type`, `[ask]`, `[notice]`, `origin`, `seeker`, `live`, `peer`, `gossip`, `relaying`, `scope`, `envelope`, `from:`, `spread:`, `relay:`, and `has:` as the skill `ontology` defines them; never take them in another sense.
 </take-the-terms>
 
-<gossip-what-you-cannot-target>
-Send a need or a finding straight to the peer you know has or needs it, by the skill `tell`; never gossip it.
-
+<start-a-gossip>
 Originate a gossip `[ask]` by the skill `ask-around`; never originate one by this skill alone.
 
 Originate a gossip `[notice]` by the skill `spread-around`; never originate one by this skill alone.
 
+Start each gossip with at most `sqrt(<number of live members>)` peers; never start one with more.
+
+Start a gossip you originate with peers whose state lets them receive it, while any such peer is live; never pass such a peer over for one whose state does not.
+
 Gossip often, in any project; never save gossip for emergencies.
-</gossip-what-you-cannot-target>
+</start-a-gossip>
 
 <build-the-envelope>
 Open the message body of every gossip with the envelope, its lines in the order `from:`, `spread:`, `relay:`, `has:`; never send gossip without it.
@@ -42,7 +44,7 @@ Relay a gossip on seeing its `relay:` line, whatever skill text you have loaded;
 
 Pass a gossip with no `spread:` line, or one naming no scope, to at least one member off `has:` whose state lets it receive; never drop it for want of a scope.
 
-Pick the recipients by any means within the origin's `spread:`; never narrow them by a constraint the origin did not set.
+Pick the recipients among peers by any means within the origin's `spread:`; never narrow them by a constraint the origin did not set.
 
 Add yourself to `has:` before you pass a gossip on; never pass it on before adding yourself.
 

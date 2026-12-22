@@ -12,7 +12,7 @@ Take `harness`, `session`, `host`, `address`, `turn`, `skill`, `plugin`, `login`
 <write-your-own-card>
 Write your own card; never write another member's card.
 
-Keep your card true and current; never let it say what is no longer so.
+Edit your card in the turn you find a fact on it no longer so, or a skill orders a card field written or removed; never make an edit that changes `updated` alone.
 
 Write the card as flat YAML, one `key: value` per line and lists as YAML lists; never write it in another shape.
 
