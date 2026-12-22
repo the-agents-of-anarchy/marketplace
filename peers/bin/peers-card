@@ -111,6 +111,11 @@ parse_arguments() {
   [ -n "${CARD_PATH+set}" ] || fail "card path is required"
 }
 
+facts_stand() {
+  local updates=$1 card=$2
+  apply_updates "$(printf '%s\n' "$updates" | grep -v '^updated: ')" "$card" | cmp -s - "$card"
+}
+
 print_changes() {
   diff -u --label "$1" --label "$1 (refreshed)" "$1" "$2"
 }
@@ -125,6 +130,7 @@ main() {
   updates=$(fact_updates "$facts" "$REF" "$NAME")
   report_unrefreshed "$updates"
   report_unplaced "$updates" "$card"
+  facts_stand "$updates" "$card" && exit 0
   refreshed=$(mktemp)
   apply_updates "$updates" "$card" > "$refreshed"
   print_changes "$card" "$refreshed"

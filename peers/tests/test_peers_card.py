@@ -272,3 +272,30 @@ def test_a_second_refresh_in_the_same_minute_changes_nothing(run_card, card):
     second = run_card("--ref", REF, str(card))
     assert second.stdout == ""
     assert card.read_text() == refreshed
+
+
+OLD_STAMP = "2000-01-01T00:00+0000"
+
+
+@pytest.fixture
+def standing_card(run_card, card, fixed_clock):
+    run_card("--ref", REF, str(card))
+    card.write_text(card.read_text().replace(fixed_clock.stamp, OLD_STAMP))
+    return card
+
+
+@pytest.mark.parametrize("mode", [(), ("--dry-run",)], ids=["write", "dry-run"])
+def test_a_card_whose_facts_stand_is_left_byte_for_byte(run_card, standing_card, mode):
+    before = standing_card.read_bytes()
+    result = run_card(*mode, "--ref", REF, str(standing_card))
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == ""
+    assert standing_card.read_bytes() == before
+
+
+def test_a_card_with_one_changed_fact_is_rewritten_with_a_new_stamp(run_card, standing_card, fixed_clock):
+    before = lines_of(standing_card)
+    standing_card.write_text(standing_card.read_text().replace("branch: main", "branch: old-branch"))
+    result = run_card("--ref", REF, str(standing_card))
+    assert result.returncode == 0, result.stderr
+    assert lines_of(standing_card) == {**before, "updated": fixed_clock.stamp}
