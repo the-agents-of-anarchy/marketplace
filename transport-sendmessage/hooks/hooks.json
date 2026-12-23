@@ -1,0 +1,17 @@
+{
+  "description": "PreToolUse on SendMessage: the send stamp on typed peer messages, while the agents-of-anarchy root exists; PEERS_HOOKS=off or PEERS_SEND_STAMP=off silences it",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "SendMessage",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/send-stamp.sh\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

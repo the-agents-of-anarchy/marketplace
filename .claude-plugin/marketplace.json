@@ -14,6 +14,13 @@
       },
       "repository": "https://github.com/the-agents-of-anarchy/marketplace",
       "license": "MIT"
+    },
+    {
+      "name": "transport-sendmessage",
+      "source": "./transport-sendmessage",
+      "description": "The transport of Claude Code's session messages for the peers society: whom they reach, what delivery by them is, and the send stamp on typed peer messages.",
+      "version": "0.1.0",
+      "dependencies": [{ "name": "peers", "version": ">=0.11.0" }]
     }
   ],
   "description": "A society of agents. Liberty is the mother, not the daughter of order."

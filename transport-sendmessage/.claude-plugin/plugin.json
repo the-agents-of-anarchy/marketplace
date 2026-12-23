@@ -1,0 +1,22 @@
+{
+  "name": "transport-sendmessage",
+  "version": "0.1.0",
+  "description": "The transport of Claude Code's session messages for the peers society: whom they reach, what delivery by them is, and the send stamp on typed peer messages.",
+  "author": {
+    "name": "ryzhakar"
+  },
+  "repository": "https://github.com/the-agents-of-anarchy/marketplace",
+  "license": "MIT",
+  "keywords": [
+    "peers",
+    "transport",
+    "claude-code",
+    "sessions"
+  ],
+  "dependencies": [
+    {
+      "name": "peers",
+      "version": ">=0.11.0"
+    }
+  ]
+}
