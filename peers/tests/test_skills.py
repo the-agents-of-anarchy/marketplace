@@ -3,6 +3,8 @@ import re
 import subprocess
 from pathlib import Path
 
+import pytest
+
 PLUGIN = Path(__file__).resolve().parent.parent
 SKILLS = PLUGIN / "skills"
 TEXTS = [
@@ -55,7 +57,7 @@ ONTOLOGY = SKILLS / "ontology" / "SKILL.md"
 CARD = SKILLS / "card" / "SKILL.md"
 RESERVE = SKILLS / "reserve" / "SKILL.md"
 MAP_TAG = "map-the-seams-to-claude-code"
-CLAUDE_CODE_TERMS = ["ListAgents", "SendMessage", "SessionStart", "CLAUDE_CONFIG_DIR", "/reload-plugins", ".jsonl", "AskUserQuestion"]
+CLAUDE_CODE_TERMS = ["ListAgents", "SessionStart", "CLAUDE_CONFIG_DIR", "/reload-plugins", ".jsonl", "AskUserQuestion"]
 
 
 def body(path):
@@ -98,20 +100,64 @@ def test_claude_code_terms_live_only_in_the_one_mapping_tag():
             assert term not in body(skill), (skill, term)
 
 
-ESTAFETTE_MAP_TAG = "map-the-seams-to-estafette"
-ESTAFETTE_TOOLS = ["`init`", "`peers`", "`send`", "`broadcast`"]
+NAMELESS = [
+    path
+    for part in ("skills", "hooks", "bin")
+    for path in (PLUGIN / part).rglob("*")
+    if path.is_file() and "__pycache__" not in path.parts
+] + [PLUGIN / "README.md"]
 
 
-def test_estafette_tools_live_only_in_the_one_mapping_tag():
-    text = body(ONTOLOGY)
-    assert text.count(f"<{ESTAFETTE_MAP_TAG}>") == 1
-    inside = text.split(f"<{ESTAFETTE_MAP_TAG}>")[1].split(f"</{ESTAFETTE_MAP_TAG}>")[0]
-    outside = text.replace(inside, "")
-    for tool in ESTAFETTE_TOOLS:
-        assert tool in inside, tool
-        assert tool not in outside, tool
-        for skill in SKILLS.glob("*/SKILL.md"):
-            assert skill == ONTOLOGY or tool not in body(skill), (skill, tool)
+@pytest.mark.parametrize("name", ["estafette", "SendMessage"])
+def test_no_protocol_file_names_a_messaging_tool(name):
+    for path in NAMELESS:
+        assert name.lower() not in path.read_text().lower(), path
+
+
+TRANSPORT_TOOLS = ["`init`", "`peers`", "`send`", "`broadcast`"]
+
+
+def test_no_skill_names_a_transport_tool():
+    for skill in SKILLS.glob("*/SKILL.md"):
+        text = body(skill)
+        for tool in TRANSPORT_TOOLS:
+            assert tool not in text, (skill, tool)
+
+
+ORDINARY_WAITING = "messages waiting for you"
+
+
+def test_no_skill_uses_a_harness_status():
+    for skill in SKILLS.glob("*/SKILL.md"):
+        text = skill.read_text().replace(ORDINARY_WAITING, "")
+        assert not re.search(r"\b(busy|idle|waiting)\b|`(bg|shell)`", text, re.IGNORECASE), skill
+
+
+FIVE_PARTS = [
+    "how a session opens it",
+    "whom it reaches",
+    "what delivery by it is",
+    "which messages it keeps",
+    "which keys it adds to a card",
+]
+
+
+def test_ontology_defines_a_transports_plugin_by_its_five_parts():
+    (definition,) = [line for line in body(ONTOLOGY).splitlines() if line.startswith("Call a transport's plugin ")]
+    assert "whose skill `transport` says of one transport" in definition
+    for part in FIVE_PARTS:
+        assert part in definition, part
+    assert "never call a plugin that leaves one of the five unsaid a transport's plugin." in definition
+
+
+def test_card_file_is_yaml_under_the_member_id():
+    assert "Call a card the file `<root>/members/<member>.yaml`" in ONTOLOGY.read_text()
+    for path in NAMELESS:
+        assert "members/<member>.md" not in path.read_text(), path
+
+
+def test_join_reads_the_culture_of_the_society():
+    assert "Read `<root>/culture/README.md`, " in body(JOIN)
 
 
 def test_card_carries_member_fields_and_drops_ref_fields():
@@ -121,7 +167,7 @@ def test_card_carries_member_fields_and_drops_ref_fields():
     assert "`role`" not in text
     assert "Carry `ref`" not in text
     assert "Carry `prior_refs`" not in text
-    assert "<root>/members/<member>.md" in ONTOLOGY.read_text()
+    assert "<root>/members/<member>.yaml" in ONTOLOGY.read_text()
     assert "<root>/inbox/<member>.md" in ONTOLOGY.read_text()
     assert "<root>/resources.md" in RESERVE.read_text()
 

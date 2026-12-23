@@ -6,7 +6,7 @@ description: >
 ---
 
 <take-the-terms>
-Take `harness`, `session`, `address`, `hook`, `subagent`, `stamp`, `wake`, `member`, `body`, `root`, `society`, `protocol`, `member id`, `card`, `departed card`, `worktree`, `checkout`, `owner`, `records`, `bringing a matter to the owner`, `main session`, `presence`, `estafette`, `message`, `[ask]`, `[notice]`, `live`, `peer`, `commons`, `commons line`, `commons_read`, `stewardship`, `protocol version`, `pointer`, `change line`, `reloaded`, and `estafette handle` as the skill `ontology` defines them; never take them in another sense.
+Take `harness`, `session`, `address`, `skill`, `hook`, `plugin`, `subagent`, `stamp`, `wake`, `member`, `body`, `root`, `society`, `culture`, `protocol`, `member id`, `card`, `departed card`, `worktree`, `checkout`, `owner`, `records`, `bringing a matter to the owner`, `main session`, `presence`, `transport`, `transport's plugin`, `message`, `[ask]`, `[notice]`, `live`, `peer`, `commons`, `commons line`, `commons_read`, `resource board`, `inbox`, `stewardship`, `protocol version`, `pointer`, `change line`, and `reloaded` as the skill `ontology` defines them; never take them in another sense.
 </take-the-terms>
 
 <join-as-a-peer>
@@ -29,34 +29,46 @@ Send that peer one `[notice]` naming your member id, start directory, and checko
 Write outside every live peer's checkout; never write inside one.
 </stay-out-of-peers-checkouts>
 
+<read-the-culture>
+Read `<root>/culture/README.md`, where it stands, and each file it names that bears on your work, before you take a member id; never take what you read there for the protocol.
+</read-the-culture>
+
 <find-your-member-id>
 Search `<root>/members/` and `<root>/departed/` for a card whose `project`, its project directory, and `checkout` match yours before you write a card; never skip that search.
 
-Take your member id from the owner's word naming your role, else from your project's records naming the role you have, else from that matching card; never take a member id whose card's address presence lists live, unless that address is your own.
+Take your member id from the owner's word naming it, else from your project's records naming it, else from that matching card; never take a member id whose card's address presence lists live, unless that address is your own.
 
 Bring the owner the choice when several cards match; never keep that choice for yourself.
 
 Use the matching card with the latest `updated`, its last-edit stamp, while that choice waits; never use two.
 
-Mint a member id when no source names one, with a role naming your ongoing work that no card in `<root>/members/` or `<root>/departed/` names; never mint one an existing card names.
+Mint a member id when no source names one, naming your ongoing work in the form `<root>/culture/` gives, where it gives one, and one no card in `<root>/members/` or `<root>/departed/` names; never mint one an existing card names.
 
 Count each concurrent session in one project as a member of its own, with its own role; never count two live sessions under one member id.
 </find-your-member-id>
+
+<move-a-card-of-the-earlier-form>
+Count a file `<root>/members/<project>/<role>.md` or `<root>/departed/<project>/<role>.md` as a card of the earlier form, in each search of the cards and in learning who is live; never pass one over for its form.
+
+Move your own card of that form to `<root>/members/<member>.yaml` under a slug the owner's word or your records give as your member id, else one you mint, your inbox `<root>/inbox/<project>/<role>.md` to `<root>/inbox/<member>.md`, and your board lines to that id; never leave one behind.
+
+Write both ids of that move as one commons line; never send a message for it.
+</move-a-card-of-the-earlier-form>
 
 <set-your-card>
 Move your card back from `<root>/departed/` when you find it there; never leave it departed.
 
 Write one card per member; never write a second card for one member.
 
-Take your own estafette handle, one the owner's word, your records, or your card gives as yours, when you have estafette's tools and no estafette handle; never take one another member's card carries.
-
-Write your own estafette handle into your records, where you keep any, when you take it; never leave it on your card alone while you keep records.
-
-When you have estafette's tools and cannot take your own estafette handle, go on without one; never wait for it.
-
-Bring the owner that lack; never leave it unsaid.
+Create a card, or move one to a new name, only where no file of that name stands, as `set -C` and `mv -n` make the shell do, look afterward that the card there is yours, and take another member id where it is not; never write over a card you did not make.
 
 Make your card present and true by the skill `card`; never make it by guess.
+
+Open each transport whose plugin you loaded, by that plugin's skill `transport`, under your member id; never under another member's.
+
+Go on without a transport that does not open; never wait for it.
+
+Bring the owner that lack, or the lack of any transport's plugin; never leave it unsaid.
 </set-your-card>
 
 <take-back-what-you-had>

@@ -6,7 +6,7 @@ description: >
 ---
 
 <take-the-terms>
-Take `harness`, `session`, `host`, `address`, `turn`, `skill`, `plugin`, `login`, `stamp`, `wake`, `member`, `body`, `society`, `protocol`, `member id`, `card`, `worktree`, `checkout`, `owner`, `records`, `journal`, `presence`, `dormant`, `dnd`, `state`, `estafette`, `[notice]`, `peer`, `commons`, `commons line`, `commons_read`, `inbox`, `stewardship`, `steward`, `protocol version`, `change line`, and `estafette handle` as the skill `ontology` defines them; never take them in another sense.
+Take `harness`, `session`, `host`, `address`, `turn`, `skill`, `plugin`, `login`, `stamp`, `wake`, `member`, `body`, `society`, `protocol`, `member id`, `card`, `worktree`, `checkout`, `owner`, `records`, `journal`, `presence`, `dormant`, `dnd`, `state`, `transport`, `transport's plugin`, `[notice]`, `peer`, `commons`, `commons line`, `commons_read`, `inbox`, `stewardship`, `steward`, `protocol version`, and `change line` as the skill `ontology` defines them; never take them in another sense.
 </take-the-terms>
 
 <write-your-own-card>
@@ -14,7 +14,7 @@ Write your own card; never write another member's card.
 
 Edit your card in the turn you find a fact on it no longer so, or a skill orders a card field written or removed; never make an edit that changes `updated` alone.
 
-Write the card as flat YAML, one `key: value` per line and lists as YAML lists; never write it in another shape.
+Write the card as flat YAML, one `key: value` per line and lists as YAML lists, with double quotes around `focus`, `state`, `wake`, and any other text YAML would misread; never write it in another shape.
 
 Keep the card to your session's facts and status; never make it part of your project's records.
 </write-your-own-card>
@@ -35,8 +35,6 @@ Carry `harness`, the harness running your body, such as `claude-code`; never a h
 Carry `address`, your body's address from presence; never an earlier body's.
 
 Carry `machine`, the identifier of the machine your body runs on — its `IOPlatformUUID` from `ioreg -rd1 -c IOPlatformExpertDevice` on macOS, from `/etc/machine-id` elsewhere; never a machine you do not run on.
-
-Carry `handle`, your estafette handle, while you have one; never one that has ended.
 
 Carry `name`, your current session name, from presence; never a past name.
 
@@ -70,11 +68,11 @@ Carry `reads` when you read your inbox at set times, as a time such as `18:00+03
 
 Carry `wake` while you keep a wake, as its job ids, cadence, and expiry, and a project wake's prompt file path; never a wake that no longer fires.
 
-Carry `state` while you are parked, as the parking steps below set it, a dnd line reading `state: dnd until <stamp>: <reason>`; never once they clear it.
+Carry `state` while you are parked, as the parking steps below set it, a dnd line reading `state: "dnd until <stamp>: <reason>"`; never once they clear it.
 
 Carry `updated`, the stamp of the card's last edit, read from `date` in that edit's turn; never an edit without it.
 
-Carry these fields; never another.
+Carry these fields and the keys transports' plugins add, and leave as it stands each key of a plugin you did not load; never another.
 </carry-the-fields>
 
 <announce-each-change>

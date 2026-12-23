@@ -47,15 +47,13 @@ TERMS = [
     ("authority check", r"authority check"),
     ("main session", r"main session"),
     ("presence", r"\bpresence\b"),
-    ("busy", r"\bbusy\b"),
-    ("idle", r"\bidl(e|ing|ed)\b"),
-    ("waiting", r"`waiting`"),
     ("dormant", r"\bdormant\b"),
     ("dnd", r"\bdnd\b"),
     ("state", r"\bstates?\b"),
     ("delivery", r"\bdeliver(y|s|ed|ing)?\b"),
     ("transport", r"\btransports?\b"),
-    ("estafette", r"\bestafette\b"),
+    ("transport's plugin", r"transport's plugin"),
+    ("kept message", r"\bkept messages?\b"),
     ("message", r"\bmessages?\b"),
     ("message body", r"message bod(y|ies)"),
     ("type", r"\btypes?\b"),
@@ -115,9 +113,8 @@ TERMS = [
     ("separating", r"\bseparat\w*"),
     ("bound", r"\bbound\b"),
     ("shipping", r"\bship(s|ped|ping)?\b"),
-    ("<root>/culture/", r"culture"),
+    ("culture", r"\bculture\b"),
     ("reloaded", r"\breload"),
-    ("estafette handle", r"`handle`|\bestafette handles?\b"),
 ]
 
 

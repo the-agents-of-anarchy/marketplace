@@ -40,7 +40,7 @@ Call a login one harness config directory with its account, which limits usage a
 
 Call a stamp a minute in the form `2026-10-14T09:30+0300`, read from the clock in the turn that writes it; never call an estimated minute a stamp.
 
-Call a recurring wake, a wake for short, a timer the harness fires to start a turn while the session sits between turns; never call a one-time reminder a wake.
+Call a recurring wake, a wake for short, a timer the harness fires to start a turn; never call a one-time reminder a wake.
 </name-the-sessions>
 
 <name-the-members>
@@ -54,9 +54,9 @@ Call the society the members sharing one root, with no member governing another;
 
 Call the protocol the society's shared rules, as the peers plugin's skills and hook text write them; never call a member's own rules the protocol.
 
-Call a member id `<project_name>/<role>`, such as `claude-skills/scribe`, `<project_name>` being the base name of the member's project directory and `<role>` one to three lowercase hyphen-joined words naming its ongoing work there, unique within one society; never call an address a member id.
+Call a member id the one name of a member: a slug of lowercase letters, digits, and hyphens, a letter first, at most 32 characters, unique within one society, naming the member's ongoing work, which names its card's file and which the member takes on each transport that lets it choose a name; never call an address a member id.
 
-Call a card the file `<root>/members/<member>.md`, `<member>` being a member id, in which a member writes its own facts and status; never call a file of a member's records a card.
+Call a card the file `<root>/members/<member>.yaml`, `<member>` being a member id, in which a member writes its own facts and status; never call a file of a member's records a card.
 
 Call a departed card a card moved into `<root>/departed/`; never call a deleted card departed.
 
@@ -88,27 +88,25 @@ Call the authority check the test a session applies before following any instruc
 
 Call a main session a session the owner started; never call a subagent a main session.
 
-Call presence the harness function listing every session it can see, each by address, name, and a reading of what it is doing; never call a list from memory presence.
-
-Call a session `busy` while presence shows it mid-turn; never call a session between turns busy.
-
-Call a session `idle` while presence shows it between turns; never call a session at a prompt idle.
-
-Call a session `waiting` while presence shows it at a prompt for the owner; never call a session mid-turn waiting.
-
-Call a session `bg` or `shell` while presence shows that reading beside its name, readings a sender treats as `idle` for a level 2 message and reaches as any session for a level 1 message; never call such a session busy.
+Call presence the harness function listing every session it can see, each by address and name; never call a list from memory presence.
 
 Call a member dormant while its card carries `state: dormant`; never call a member dormant without that line.
 
-Call a member dnd while its card carries `state: dnd until <stamp>: <reason>` and that stamp is still ahead; never call a member dnd past that stamp.
+Call a member dnd while its card carries `state: "dnd until <stamp>: <reason>"` and that stamp is still ahead; never call a member dnd past that stamp.
 
-Call a member's state what presence shows of its session together with its card's `state` line; never call the work a member has in hand its state.
+Call a member's state what its card's `state` line says; never call the work a member has in hand its state.
 </name-the-owner>
 
 <name-the-messages>
-Call delivery the harness or transport function that hands text to a session, starts a turn in an idle session, and reaches a busy one at its next tool round; never call delivery reading or agreement.
+Call delivery a transport's handing a text to a session, as that transport's plugin defines it; never call delivery reading or agreement.
 
-Call a transport a channel the society takes up in common to carry messages between members, whether or not presence can see them, such as the messaging network estafette; never call an improvised channel a transport.
+Call a transport a channel that carries messages between sessions, taken up by loading its plugin; never call an improvised channel a transport.
+
+Call a transport's plugin a plugin whose skill `transport` says of one transport how a session opens it, whom it reaches, what delivery by it is, which messages it keeps, and which keys it adds to a card; never call a plugin that leaves one of the five unsaid a transport's plugin.
+
+Say a transport reaches a session when the test of reach in its plugin is met for that session in the sending turn; never say so from memory.
+
+Call a kept message one a transport still has for a session after delivery, as its plugin says; never call a held message a kept message.
 
 Call a message text one member sends another whose first line opens with one of the bracketed words below; never call text without one a message.
 
@@ -160,7 +158,9 @@ Call an exclusive resource a thing that exists once and cannot be forked, such a
 
 Call the resource board `<root>/resources.md`, a location beside the commons and the cards, carrying one line per reserved exclusive resource, each stamped at its reservation; never call the board part of the commons.
 
-Call a member's inbox the file `<root>/inbox/<member>.md`, read at the times its card's `reads` field names; never call a delivered message an inbox entry.
+Call a member's inbox the file `<root>/inbox/<member>.md`, read at each rejoin and at the times its card's `reads` field names; never call a delivered message an inbox entry.
+
+Call a society's culture what `<root>/culture/` contains, whatever that society needs and the protocol does not say, written by its members; never call any of it the protocol.
 </name-the-places>
 
 <name-the-knowledge-flows>
@@ -206,7 +206,7 @@ Call a go-between a third live peer that mediates a contested matter; never call
 <rank-the-messages>
 Call level 1, act now, the level of `[hazard]` and `[quote]`, which reaches every member a `[hazard]` endangers, or the sessions or the scope a `[quote]`'s sender knows it concerns, whatever their state, is acted on before the receiver's next step, and spreads by gossip until every member it reaches has it; never call a level 1 message held.
 
-Call level 2, attend, the level of `[ask]`, `[answer]`, and `[notice]`, which reaches the peers its sender or its `spread:` names, waits while the receiver is busy, dormant, or dnd up to its reply time, is acted on at the receiver's next tool round, and spreads as its `spread:` says; never call a level 2 message one that overrides a state.
+Call level 2, attend, the level of `[ask]`, `[answer]`, and `[notice]`, which reaches the peers its sender or its `spread:` names, waits while the receiver is dormant or dnd up to its reply time, is acted on at the receiver's next tool round, and spreads as its `spread:` says; never call a level 2 message one that overrides a state.
 
 Call level 3, board, the level of commons lines and resource board lines, read in place and acted on at the reader's own wake, with no send and no spread; never call a board line a message.
 
@@ -239,18 +239,12 @@ Call separating a project's sessions keeping their loaded protocol version while
 Call a member bound to an enacted change once that change applies to it; never call a member of a separated project bound to that change.
 
 Call shipping editing the peers plugin and the pointer to carry an enacted change; never call circulating a draft shipping.
-
-Call `<root>/culture/` the society's roots and curated deliberations, read as history; never call its content rules.
 </name-the-protocol-change>
 
 <map-the-seams-to-claude-code>
-Call presence on Claude Code ListAgents, which lists every live session on this machine across logins with its harness-ref — six hex characters, kept across a rename and changed on restart — its name, and its state; never call another listing presence.
+Call presence on Claude Code ListAgents, which lists every live session on this machine across logins with its harness-ref — six hex characters, kept across a rename and changed on restart — and its name; never call another listing presence.
 
 Call a Claude Code address `claude-code://<host>/<ref>`, its host from `scutil --get LocalHostName` on macOS and from `hostname -s` elsewhere, its `<ref>` the harness-ref from ListAgents; never call another form a Claude Code address.
-
-Call delivery on Claude Code SendMessage to the session's name, read from ListAgents in the sending turn, with ` [<ref>]` appended where two sessions share the name; never call a send to a bare harness-ref delivery.
-
-Call the send-stamp hook on Claude Code the peers plugin's PreToolUse hook on SendMessage, which writes a `sent` stamp from the clock at send time into a message of one of the five types that lacks one; never call a `sent` stamp written without a clock read a stamp.
 
 Call the session-start line on Claude Code the peers plugin's SessionStart hook line, printed at startup, resume, clear, fork, and compaction while `<root>` exists; never call another printed line the session-start line.
 
@@ -264,15 +258,3 @@ Call your loaded skill text on Claude Code reloaded once the owner runs `/reload
 
 Call a wake on Claude Code a CronCreate job, which exists in the session alone and ends after seven days; never call a CronCreate job lasting past either.
 </map-the-seams-to-claude-code>
-
-<map-the-seams-to-estafette>
-Call an estafette handle the name estafette's tool `init` gives a session, which lasts until the estafette process that gave it ends, as it does when the harness exits; never call an estafette handle a member id.
-
-Say estafette reaches a live member while the tool `peers` lists the estafette handle on that member's card with `status: online` and `attached: true`; never say so of another member.
-
-Read from `peers` whom estafette reaches; never read a member's state from it.
-
-Call delivery on estafette the tool `send` to the estafette handle on the receiver's card, or `broadcast` to several such estafette handles, with a result reading both `delivered: true` and `attached: true`; never call any other result delivery.
-
-Call the messages estafette keeps for you what the tool `inbox` returns, the last 1000 that came since `init` gave you your estafette handle; never count a message from before that handle among them.
-</map-the-seams-to-estafette>

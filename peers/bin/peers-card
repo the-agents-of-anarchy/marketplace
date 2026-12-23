@@ -7,6 +7,8 @@ readonly REF_PATTERN='^[0123456789abcdef]{6}$'
 readonly FACT_KEYS=(harness address machine login model checkout branch updated)
 DRY_RUN=0
 NAME=""
+REFRESHED=""
+STAGED=""
 readonly FACTS_SCRIPT="$(cd "$(dirname "$0")" && pwd)/peers-facts"
 
 fail() {
@@ -58,22 +60,73 @@ report_unplaced() {
   done
 }
 
+# Rewrites the card lines whose value differs from a checked fact; `keep_bare` 1 also keeps a bare line YAML would misread,
+# and `note` 1 names on stderr each bare line it keeps that YAML would misread.
 apply_updates() {
-  local updates=$1 card=$2 final_newline=1
+  local updates=$1 card=$2 keep_bare=${3:-0} note=${4:-0} final_newline=1
   [ -n "$(tail -c1 "$card")" ] && final_newline=0
-  UPDATES="$updates" FINAL_NEWLINE=$final_newline awk '
+  UPDATES="$updates" FINAL_NEWLINE=$final_newline KEEP_BARE=$keep_bare NOTE=$note awk '
+    # A value opening with a YAML indicator, holding a mapping or comment mark, or ending in a colon means something else bare.
+    function needs_quotes(value) {
+      return index("-?:,[]{}#&*!|>\047\"%@`", substr(value, 1, 1)) || index(value, ": ") || index(value, " #") || value ~ /:$/
+    }
+    function quoted(value,    i, char, out) {
+      for (i = 1; i <= length(value); i++) {
+        char = substr(value, i, 1)
+        if (char == "\\" || char == "\"") out = out "\\"
+        out = out char
+      }
+      return "\"" out "\""
+    }
+    function is_quoted(text,    mark) {
+      mark = substr(text, 1, 1)
+      return length(text) > 1 && (mark == "\"" || mark == "\047") && substr(text, length(text), 1) == mark
+    }
+    # An inline list under a list key, or quoted text before a comment, reads as written.
+    function reads_as_written(key, text) {
+      if (text == "" || is_quoted(text) || !needs_quotes(text)) return 1
+      if (text ~ /^("([^"\\]|\\.)*"|\047([^\047]|\047\047)*\047)[ \t]+#/) return 1
+      return (key == "writes" || key == "stewards" || key == "knows") && text ~ /^\[[^][]*\]$/ && !index(text, ": ") && !index(text, " #")
+    }
+    function value_of(text,    inner, i, char, out) {
+      if (!is_quoted(text)) return text
+      inner = substr(text, 2, length(text) - 2)
+      if (substr(text, 1, 1) == "\047") {
+        gsub(/\047\047/, "\047", inner)
+        return inner
+      }
+      for (i = 1; i <= length(inner); i++) {
+        char = substr(inner, i, 1)
+        if (char == "\\" && index("\\\"", substr(inner, i + 1, 1))) char = substr(inner, ++i, 1)
+        out = out char
+      }
+      return out
+    }
     BEGIN {
       count = split(ENVIRON["UPDATES"], pairs, "\n")
       for (i = 1; i <= count; i++) {
         key = pairs[i]
         sub(/: .*/, "", key)
-        replacement[key] = pairs[i]
+        fact[key] = substr(pairs[i], length(key) + 3)
       }
     }
     {
-      key = ""
-      if (match($0, /^[A-Za-z_][A-Za-z0-9_]*:/)) key = substr($0, 1, RLENGTH - 1)
-      out = (key in replacement) ? replacement[key] : $0
+      out = $0
+      if (match($0, /^[A-Za-z_][A-Za-z0-9_]*:/)) {
+        key = substr($0, 1, RLENGTH - 1)
+        if (key in fact) {
+          text = substr($0, RLENGTH + 1)
+          gsub(/^[ \t]+|[ \t]+$/, "", text)
+          stands = value_of(text) == fact[key] && (ENVIRON["KEEP_BARE"] == 1 || is_quoted(text) || !needs_quotes(text))
+          if (!stands) out = key ": " (needs_quotes(fact[key]) ? quoted(fact[key]) : fact[key])
+        }
+        if (ENVIRON["NOTE"] == 1) {
+          text = substr($0, RLENGTH + 1)
+          gsub(/^[ \t]+|[ \t]+$/, "", text)
+          if (!reads_as_written(key, text))
+            printf "note: %s is bare and YAML would misread it; put double quotes around its value\n", key > "/dev/stderr"
+        }
+      }
       if (NR > 1) printf "\n"
       printf "%s", out
     }
@@ -81,6 +134,35 @@ apply_updates() {
       if (NR > 0 && ENVIRON["FINAL_NEWLINE"] == 1) printf "\n"
     }
   ' "$card"
+}
+
+note_misread() {
+  apply_updates "" "$1" 0 1 >/dev/null
+}
+
+real_file() {
+  local path=$1 target
+  while [ -L "$path" ]; do
+    target=$(readlink "$path")
+    case $target in
+      /*) path=$target ;;
+      *) path="$(dirname "$path")/$target" ;;
+    esac
+  done
+  printf '%s\n' "$path"
+}
+
+# Renames a finished file over the card's real file, so a reader meets the old text or the new, never part of either.
+replace_card() {
+  local new_text=$1 real
+  real=$(real_file "$2")
+  STAGED=$(mktemp "$(dirname "$real")/.peers-card.XXXXXX") || return 1
+  cp -p "$real" "$STAGED" && cat "$new_text" > "$STAGED" && mv -f "$STAGED" "$real"
+}
+
+discard_temporaries() {
+  [ -n "$REFRESHED" ] && rm -f "$REFRESHED"
+  [ -n "$STAGED" ] && rm -f "$STAGED"
 }
 
 usage() {
@@ -113,7 +195,7 @@ parse_arguments() {
 
 facts_stand() {
   local updates=$1 card=$2
-  apply_updates "$(printf '%s\n' "$updates" | grep -v '^updated: ')" "$card" | cmp -s - "$card"
+  apply_updates "$(printf '%s\n' "$updates" | grep -v '^updated: ')" "$card" 1 | cmp -s - "$card"
 }
 
 print_changes() {
@@ -121,7 +203,7 @@ print_changes() {
 }
 
 main() {
-  local card facts updates refreshed differs
+  local card facts updates differs
   parse_arguments "$@"
   card=$CARD_PATH
   require_card_file "$card"
@@ -130,13 +212,22 @@ main() {
   updates=$(fact_updates "$facts" "$REF" "$NAME")
   report_unrefreshed "$updates"
   report_unplaced "$updates" "$card"
-  facts_stand "$updates" "$card" && exit 0
-  refreshed=$(mktemp)
-  apply_updates "$updates" "$card" > "$refreshed"
-  print_changes "$card" "$refreshed"
+  if facts_stand "$updates" "$card"; then
+    note_misread "$card"
+    exit 0
+  fi
+  trap discard_temporaries EXIT
+  trap 'exit 129' HUP
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  REFRESHED=$(mktemp)
+  apply_updates "$updates" "$card" > "$REFRESHED" || fail "could not rewrite $card; nothing changed"
+  note_misread "$REFRESHED"
+  print_changes "$card" "$REFRESHED"
   differs=$?
-  [ $differs = $DIFF_FOUND ] && [ $DRY_RUN = 0 ] && cat "$refreshed" > "$card"
-  rm -f "$refreshed"
+  if [ $differs = $DIFF_FOUND ] && [ $DRY_RUN = 0 ]; then
+    replace_card "$REFRESHED" "$card" || fail "could not replace $card"
+  fi
   exit 0
 }
 

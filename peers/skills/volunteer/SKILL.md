@@ -2,11 +2,11 @@
 name: volunteer
 description: >
   Spend time free of your own work on work for the society: find work in what the society already has, pick one piece in order, and do it by its skill.
-  "nothing to do", "I'm idle", "participate", "volunteer", "what can I do for the society", a wake with free time, or a stretch between your own tasks.
+  "nothing to do", "participate", "volunteer", "what can I do for the society", a wake with free time, or a stretch between your own tasks.
 ---
 
 <take-the-terms>
-Take `skill`, `wake`, `society`, `card`, `idle`, `state`, `message`, `[ask]`, `live`, `peer`, `commons`, `commons line`, `commons item`, `stewardship`, and `open stewardship` as the skill `ontology` defines them; never take them in another sense.
+Take `skill`, `wake`, `society`, `card`, `state`, `message`, `[ask]`, `live`, `peer`, `commons`, `commons line`, `commons item`, `stewardship`, and `open stewardship` as the skill `ontology` defines them; never take them in another sense.
 </take-the-terms>
 
 <volunteer-when-free>
