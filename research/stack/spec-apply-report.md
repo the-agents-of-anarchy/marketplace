@@ -1,6 +1,6 @@
 # Spec apply report: S1-S27 into spec/blueprint.md
 
-Applied 2026-10-21 by spec-apply (claude-opus-5-5) on the owner's word "apply current changes, carefully" (journal 2026-10-21 14:35). Not committed. Sources read whole: spec/blueprint.md, research/stack/staged-revisions.md, research/stack/ledger.md, research/stack/parameters.md, experiments e12, e13, e15, e17, e18, e19, e20, e21; owner rulings from docs/orchestration_log/history/2026-10-15/events.md lines 196-333. C17's E16 patch not applied (ruled not carried).
+Applied 2026-10-21 by spec-apply (claude-opus-5-5) on the owner's word "apply current changes, carefully" (journal 2026-10-21 14:35). Not committed. Sources read whole: spec/blueprint.md, research/stack/staged-revisions.md, research/stack/ledger.md, research/stack/parameters.md, experiments e12, e13, e15, e17, e18, e19, e20, e21; owner rulings from the journal of 2026-10-15, lines 196-333. C17's E16 patch not applied (ruled not carried).
 
 ## Per S id
 

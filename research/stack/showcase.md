@@ -186,4 +186,3 @@ Every staged change, S1-S27, is now in spec/blueprint.md, applied on 2026-10-21 
 - research/stack/lab/linux/: the Linux reruns (linux-e14, linux-e14w, linux-e14-repro, linux-e15, linux-e17 to linux-e21).
 - spec/blueprint.md: the applied spec; research/stack/staged-revisions.md: the intended text it was applied from; research/stack/parameters.md: the approved parameter values.
 - Code: the estafette repository, branches spike/e14-dials, spike/e14-bug-report, spike/e15-workaround to spike/e21-hosts, spike/e22-two-machines, spike/e23-lock, spike/e24-cross (pushed).
-- docs/orchestration_log/history/2026-10-15/events.md: the journal, with every ruling quoted.

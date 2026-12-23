@@ -1,6 +1,6 @@
 # Node lifecycle with a persistent identity
 
-Date: 2026-10-16. Mechanic M4. Tests the hypothesis in `docs/orchestration_log/history/2026-10-16-node-as-identity.md` (N: card key = iroh endpoint key; flock on sidecar settles D6/D7).
+Date: 2026-10-16. Mechanic M4. Tests the node-as-identity hypothesis (N: card key = iroh endpoint key; flock on sidecar settles D6/D7).
 
 Repos, all under `/tmp/ra-state/`:
 

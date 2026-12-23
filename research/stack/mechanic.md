@@ -9,8 +9,8 @@ Owner (2026-10-16): "we incrementally settle the theoretical-spec-vs-tech-practi
 | research/stack/ledger.md | surface map by range; spec assumptions with status; collisions; staged revisions | orchestrator |
 | research/stack/plan.md | dispatch, corrections to worker reports | orchestrator |
 | research/stack/{experiments,verify,state,...}/ | evidence | workers |
-| journal (history/2026-10-15/events.md) | every ruling verbatim, every receipt, every failure | orchestrator |
-| docs/orchestration_log/history/<date>-blueprint-edits-N.md | one report per applied batch, with the full diff | orchestrator |
+| journal | every ruling verbatim, every receipt, every failure | orchestrator |
+| blueprint-edits reports | one report per applied batch, with the full diff | orchestrator |
 
 ## One collision, start to end
 1. SURFACE. A spec sentence that assumes something about technology becomes a ledger row: ○ open.

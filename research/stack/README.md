@@ -3,7 +3,7 @@
 From 2026-10-15 to 2026-10-21 the spec was tested against the libraries it builds on (iroh 1.3.0, iroh-gossip 0.101.0, iroh-relay 1.3.0, rmcp) by running code, and revised where the code disagreed. The owner's goal: "test our theoretical spec against technological reality and revise anything that needs it." The owner closed the spec work on 2026-10-21 at 23:10: "this is as far as i'm willing to go in spec itself."
 
 - The applied spec: [spec/blueprint.md](../../spec/blueprint.md), with every ruled revision (S1-S27), relay HTTPS (D51), and the host rule from E24.
-- The pre-research blueprint: commit `787159b` (2026-10-15), readable as `git show 787159b:spec/blueprint.md`. The owner's original, before the deliberation edits of 2026-10-15, lies outside the repository at `~/Downloads/blueprint.md` ([journal](../../docs/orchestration_log/history/2026-10-15/events.md), 2026-10-15 16:08 and 23:22).
+- The pre-research blueprint: commit `787159b` (2026-10-15), readable as `git show 787159b:spec/blueprint.md`. The owner's original, before the deliberation edits of 2026-10-15, lies outside the repository at `~/Downloads/blueprint.md` (journal, 2026-10-15 16:08 and 23:22).
 - How a finding becomes a spec change: [mechanic.md](mechanic.md); the plan the owner adopted on 2026-10-16: [plan.md](plan.md).
 
 ## Where to start
@@ -56,7 +56,6 @@ The E25 report names no commit ("commit stated in the reply"); `2c81e82` comes f
 - [parameters.md](parameters.md): the agreement parameters G1-G5 the owner approved.
 - [staged-revisions.md](staged-revisions.md): the intended spec text of each revision, now applied to the spec.
 - Skills: [.claude/skills/run-hetzner-lab](../../.claude/skills/run-hetzner-lab/SKILL.md) creates and deletes a throwaway lab server with a backstop; [.claude/skills/link-remote-peer](../../.claude/skills/link-remote-peer/SKILL.md) links a session on another machine, as [lab/remote-peer-link.md](lab/remote-peer-link.md) describes.
-- The journal, with every ruling quoted: [docs/orchestration_log/history/2026-10-15/events.md](../../docs/orchestration_log/history/2026-10-15/events.md).
 
 ## Known limitations the owner accepted
 

@@ -1,6 +1,6 @@
 # Spec review: uncommitted S1-S27 apply to spec/blueprint.md
 
-Reviewed 2026-10-21 by claude-opus-5-5 at the team-lead's request. Base HEAD of 2026-10-21; `git diff -- spec/blueprint.md` (344+/177-). Sources: research/stack/staged-revisions.md, ledger.md, parameters.md, spec-apply-report.md, experiments e2 and e5, owner rulings in docs/orchestration_log/history/2026-10-15/events.md. Spec not edited. Line numbers are those of the working copy.
+Reviewed 2026-10-21 by claude-opus-5-5 at the team-lead's request. Base HEAD of 2026-10-21; `git diff -- spec/blueprint.md` (344+/177-). Sources: research/stack/staged-revisions.md, ledger.md, parameters.md, spec-apply-report.md, experiments e2 and e5, owner rulings in the journal of 2026-10-15. Spec not edited. Line numbers are those of the working copy.
 
 Count: 4 high, 10 medium, 10 low.
 

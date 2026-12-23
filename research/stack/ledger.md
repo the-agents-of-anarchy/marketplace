@@ -3,7 +3,7 @@
 Author: claude-fable-5-1 (orchestrator), 2026-10-16. Replaces the dropped stack synthesis. Every row cites a report I read in full: experiments/e1-api.md, e2-size.md, e3-kill.md, verify/v3-irpc.md, v1a-iroh-fixes.md, v1b-gossip-fixes.md. Everything else in research/stack/ is a lead.
 Goal (owner): "test our theoretical spec against technological reality and revise anything that needs it."
 Classes: RUN = observed by running code (one host per run: macOS arm64, or from 2026-10-20 the Linux lab VM, reports in lab/linux/; loopback or LAN, small n). RECORD = primary record (source at a release, git ancestry, PR state). RULED = owner ruling. OPEN = untested.
-Tidied 2026-10-21: collision and staged-revision rows cut to claim, status and pointers; their run-by-run notes moved, unchanged in substance, to "Evidence by item" at the end. Ruling times are from docs/orchestration_log/history/2026-10-15/events.md (times +0300).
+Tidied 2026-10-21: collision and staged-revision rows cut to claim, status and pointers; their run-by-run notes moved, unchanged in substance, to "Evidence by item" at the end. Ruling times are from the journal (times +0300).
 Final pass 2026-10-21, after the owner closed the spec work (23:10): E22-E25 and the two owner-assisted tests added to the surface map, OPEN, and "Evidence by item"; "Known limitations (accepted)" added. The index of the whole research is research/stack/README.md.
 
 ## Status at a glance
@@ -277,7 +277,7 @@ ORIGINAL SURFACE: which ranges are solved, at what cost, what we copy, what we w
 | 18 | 3.14 | 5 s connect timeout bounds a dial to a dead peer | RUN: a dial to a dead peer fails only at the idle timeout (30 s default, 10 s tuned); the spec's 5 s wrapper is what bounds it | e3 |
 | 19 | D3 | A fresh node key per session costs nothing | CONTRADICTED by RECORD: iroh 1.3.0's address cache never evicts (fix PR closed unmerged); every session is a new remote | v1a |
 | 20 | D3 | Churn of ids is safe in iroh-gossip 0.101.0 | RECORD: churn-leak fixes merged after 0.101.0, unreleased; per #178 a 0.101.0 node may lose joins from newer nodes | v1b |
-| 21 | — | D3 itself | RULED: reopened; node-as-identity propagated (docs/orchestration_log/history/2026-10-16-node-as-identity.md), sidecar lock replaces D6 tie-break, untested | owner 12:50 |
+| 21 | — | D3 itself | RULED: reopened; node-as-identity propagated, sidecar lock replaces D6 tie-break, untested | owner 12:50 |
 | 22 | — | swarm-discovery retry-loop fix | RECORD: in 0.6.4; e1's fresh lock resolved 0.6.4 | v1b, e1 10 |
 | 23 | 3.1 | Text forms | RULED: hex everywhere | owner 12:45 |
 | 24 | 3.5 | YAML card parsing | RULED: yaml-rust2 plus our own converter (serde YAML crates rest on unsafe-libyaml, RUSTSEC-2024-0449; checked by me) | owner 12:45 |
