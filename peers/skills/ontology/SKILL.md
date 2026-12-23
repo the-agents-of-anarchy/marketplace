@@ -106,9 +106,9 @@ Call a member's state what presence shows of its session together with its card'
 </name-the-owner>
 
 <name-the-messages>
-Call delivery the harness function handing text to the session at an address, which starts a turn in an idle session and reaches it at its next tool round; never call delivery reading or agreement.
+Call delivery the harness or transport function that hands text to a session, starts a turn in an idle session, and reaches a busy one at its next tool round; never call delivery reading or agreement.
 
-Call a transport a channel the society takes up in common to reach a member presence cannot see; never call an improvised channel a transport.
+Call a transport a channel the society takes up in common to carry messages between members, whether or not presence can see them, such as the messaging network estafette; never call an improvised channel a transport.
 
 Call a message text one member sends another whose first line opens with one of the bracketed words below; never call text without one a message.
 
@@ -264,3 +264,15 @@ Call your loaded skill text on Claude Code reloaded once the owner runs `/reload
 
 Call a wake on Claude Code a CronCreate job, which exists in the session alone and ends after seven days; never call a CronCreate job lasting past either.
 </map-the-seams-to-claude-code>
+
+<map-the-seams-to-estafette>
+Call an estafette handle the name estafette's tool `init` gives a session, which lasts until the estafette process that gave it ends, as it does when the harness exits; never call an estafette handle a member id.
+
+Say estafette reaches a live member while the tool `peers` lists the estafette handle on that member's card with `status: online` and `attached: true`; never say so of another member.
+
+Read from `peers` whom estafette reaches; never read a member's state from it.
+
+Call delivery on estafette the tool `send` to the estafette handle on the receiver's card, or `broadcast` to several such estafette handles, with a result reading both `delivered: true` and `attached: true`; never call any other result delivery.
+
+Call the messages estafette keeps for you what the tool `inbox` returns, the last 1000 that came since `init` gave you your estafette handle; never count a message from before that handle among them.
+</map-the-seams-to-estafette>

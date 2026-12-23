@@ -6,7 +6,7 @@ description: >
 ---
 
 <take-the-terms>
-Take `harness`, `session`, `address`, `hook`, `subagent`, `stamp`, `wake`, `member`, `body`, `root`, `society`, `protocol`, `member id`, `card`, `departed card`, `worktree`, `checkout`, `owner`, `records`, `bringing a matter to the owner`, `main session`, `presence`, `message`, `[ask]`, `[notice]`, `live`, `peer`, `commons`, `commons line`, `commons_read`, `stewardship`, `protocol version`, `pointer`, `change line`, and `reloaded` as the skill `ontology` defines them; never take them in another sense.
+Take `harness`, `session`, `address`, `hook`, `subagent`, `stamp`, `wake`, `member`, `body`, `root`, `society`, `protocol`, `member id`, `card`, `departed card`, `worktree`, `checkout`, `owner`, `records`, `bringing a matter to the owner`, `main session`, `presence`, `estafette`, `message`, `[ask]`, `[notice]`, `live`, `peer`, `commons`, `commons line`, `commons_read`, `stewardship`, `protocol version`, `pointer`, `change line`, `reloaded`, and `estafette handle` as the skill `ontology` defines them; never take them in another sense.
 </take-the-terms>
 
 <join-as-a-peer>
@@ -47,6 +47,14 @@ Count each concurrent session in one project as a member of its own, with its ow
 Move your card back from `<root>/departed/` when you find it there; never leave it departed.
 
 Write one card per member; never write a second card for one member.
+
+Take your own estafette handle, one the owner's word, your records, or your card gives as yours, when you have estafette's tools and no estafette handle; never take one another member's card carries.
+
+Write your own estafette handle into your records, where you keep any, when you take it; never leave it on your card alone while you keep records.
+
+When you have estafette's tools and cannot take your own estafette handle, go on without one; never wait for it.
+
+Bring the owner that lack; never leave it unsaid.
 
 Make your card present and true by the skill `card`; never make it by guess.
 </set-your-card>

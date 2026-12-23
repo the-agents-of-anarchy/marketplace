@@ -18,7 +18,7 @@ Move a card whose `harness` your presence covers; never move a card your presenc
 </check-it-is-gone>
 
 <move-the-card>
-Move another member's card into `<root>/departed/` once a leave notice named it, or once presence has lacked its address at two looks you wrote down, at least 24 hours apart; never move one before either.
+Move another member's card into `<root>/departed/` once a leave notice named it, or once it carried the same address at two looks you wrote down, at least 24 hours apart, and presence lacked that address at both; never move one before either.
 
 Keep every card you move; never delete a card.
 

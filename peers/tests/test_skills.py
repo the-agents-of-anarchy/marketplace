@@ -98,6 +98,22 @@ def test_claude_code_terms_live_only_in_the_one_mapping_tag():
             assert term not in body(skill), (skill, term)
 
 
+ESTAFETTE_MAP_TAG = "map-the-seams-to-estafette"
+ESTAFETTE_TOOLS = ["`init`", "`peers`", "`send`", "`broadcast`"]
+
+
+def test_estafette_tools_live_only_in_the_one_mapping_tag():
+    text = body(ONTOLOGY)
+    assert text.count(f"<{ESTAFETTE_MAP_TAG}>") == 1
+    inside = text.split(f"<{ESTAFETTE_MAP_TAG}>")[1].split(f"</{ESTAFETTE_MAP_TAG}>")[0]
+    outside = text.replace(inside, "")
+    for tool in ESTAFETTE_TOOLS:
+        assert tool in inside, tool
+        assert tool not in outside, tool
+        for skill in SKILLS.glob("*/SKILL.md"):
+            assert skill == ONTOLOGY or tool not in body(skill), (skill, tool)
+
+
 def test_card_carries_member_fields_and_drops_ref_fields():
     text = CARD.read_text()
     for field in ("member", "harness", "address", "machine", "reads"):

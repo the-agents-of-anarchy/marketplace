@@ -55,6 +55,7 @@ TERMS = [
     ("state", r"\bstates?\b"),
     ("delivery", r"\bdeliver(y|s|ed|ing)?\b"),
     ("transport", r"\btransports?\b"),
+    ("estafette", r"\bestafette\b"),
     ("message", r"\bmessages?\b"),
     ("message body", r"message bod(y|ies)"),
     ("type", r"\btypes?\b"),
@@ -116,6 +117,7 @@ TERMS = [
     ("shipping", r"\bship(s|ped|ping)?\b"),
     ("<root>/culture/", r"culture"),
     ("reloaded", r"\breload"),
+    ("estafette handle", r"`handle`|\bestafette handles?\b"),
 ]
 
 

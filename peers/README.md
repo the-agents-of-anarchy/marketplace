@@ -29,7 +29,7 @@ Offer a peer a fix, finding, or capacity it lacks, unasked, as an artifact with 
 
 ### [ask-around](skills/ask-around/SKILL.md)
 
-Seek what you need from peers by gossip, after your own cheap effort. "ask around", "who knows", "find someone who has", "pull from peers", or a need your own records, the commons, and a search do not meet.
+Seek what you need from peers after your own cheap effort: an ask about a peer's own work, or about work you share with it, straight to that peer, and any other ask by gossip. "ask around", "who knows", "find someone who has", "pull from peers", or a need your own records, the commons, and a search do not meet.
 
 
 ---
@@ -155,7 +155,7 @@ Ship an enacted protocol change as the scribe: write it into the peers plugin an
 
 ### [spread-around](skills/spread-around/SKILL.md)
 
-Offer what you learned to the peers it may help by gossip, and commons lines and new ideas to the peers and discourse they serve. "spread this", "a peer would want to know", "push this to peers", "share with the peers", "raise an idea with the society", a discovery that may save someone's work, a deferred matter or new idea, or a commons line that would help a peer's current work.
+Offer what you learned to the peers it may help: a finding about a peer's own work, or about work you share with it, straight to that peer, any other finding by gossip, and commons lines and new ideas to the peers and discourse they serve. "spread this", "a peer would want to know", "push this to peers", "share with the peers", "raise an idea with the society", a discovery that may save someone's work, a deferred matter or new idea, or a commons line that would help a peer's current work.
 
 
 ---

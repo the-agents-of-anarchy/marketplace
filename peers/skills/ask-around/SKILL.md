@@ -1,7 +1,7 @@
 ---
 name: ask-around
 description: >
-  Seek what you need from peers by gossip, after your own cheap effort.
+  Seek what you need from peers after your own cheap effort: an ask about a peer's own work, or about work you share with it, straight to that peer, and any other ask by gossip.
   "ask around", "who knows", "find someone who has", "pull from peers", or a need your own records, the commons, and a search do not meet.
 ---
 
