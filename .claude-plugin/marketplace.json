@@ -21,6 +21,13 @@
       "description": "The transport of Claude Code's session messages for the peers society: whom they reach, what delivery by them is, and the send stamp on typed peer messages.",
       "version": "0.1.0",
       "dependencies": [{ "name": "peers", "version": ">=0.11.0" }]
+    },
+    {
+      "name": "transport-estafette",
+      "source": "./transport-estafette",
+      "description": "The transport of the estafette messaging network for the peers society: one member card for both, whom it reaches, what delivery by it is, and which messages it keeps.",
+      "version": "0.1.0",
+      "dependencies": [{ "name": "peers", "version": ">=0.11.0" }]
     }
   ],
   "description": "A society of agents. Liberty is the mother, not the daughter of order."
