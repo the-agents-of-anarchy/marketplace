@@ -6,7 +6,7 @@ description: >
 ---
 
 <take-the-terms>
-Take `stamp`, `member`, `root`, `member id`, `card`, `departed card`, `gone`, `exclusive resource`, and `resource board` as the skill `ontology` defines them; never take them in another sense.
+Take `stamp`, `member`, `root`, `member id`, `card`, `departed card`, `gone`, `exclusive resource`, and `resource board` as the skill `ontology` defines them.
 </take-the-terms>
 
 <check-before-reserving>

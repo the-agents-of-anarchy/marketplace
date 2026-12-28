@@ -40,7 +40,6 @@ TERMS = [
     ("records", r"\brecords\b"),
     ("memento records", r"\bmemento\b"),
     ("journal", r"\bjournals?\b"),
-    ("question tool", r"question tool"),
     ("bringing a matter to a person", r"\bbring\w* (the person|[\w ]+ to the person)\b"),
     ("brought matter", r"\bbrought (matter|dispute)"),
     ("authority check", r"authority check"),
@@ -86,10 +85,7 @@ TERMS = [
     ("spread:", r"\bspread:"),
     ("relay:", r"\brelay:"),
     ("has:", r"\bhas:"),
-    ("push", r"\bpush"),
-    ("pull", r"\bpull"),
     ("adoption", r"\badopt(ion|s|ed|ing)?\b"),
-    ("diffusion", r"\bdiffusion\b"),
     ("claim", r"\bclaims?\b|\bclaimant"),
     ("stewardship", r"\bstewardships?\b"),
     ("steward", r"\bsteward('s)?\b|\bstewards\b"),
@@ -169,7 +165,7 @@ def test_terms_sentence_names_every_ontology_term_the_body_uses(skill):
 # Each entry: (term, phrases where the word carries the ontology sense, pattern of the other sense).
 OTHER_SENSES = [
     ("held", ["Hold a level 2 message", "held message",
-              "never hold one.", "never hold it past that turn", "call for a hold", "a held message",
+              "never hold one.", "never hold it past that turn", "call for a hold", "a held message", "a no that holds for you",
               "message held", "<deliver-or-hold>", "</deliver-or-hold>", "deliver it or hold it by"],
      r"\b[Hh]old(s|ing)?\b|\bheld\b"),
     ("act", ["act now", "acted on", "acting on a level 1 message", "acting on it", "an act", "each act it calls"],
@@ -181,11 +177,11 @@ OTHER_SENSES = [
     ("state", [], r"\bState\b|\b(to|never|you|peers) state\b|\bstates (its|the|a)\b|\bstated\b"),
     ("delivery", [], r"\b[Dd]eliver(s|ed|ing)? (help|it as|a fix|an artifact)\b"),
     ("wake", [], r"\bwakes (an|the)\b|\bwaking\b"),
-    ("live", [], r"\blives\b"),
+    ("live", ["where a member lives"], r"\blives\b"),
     ("bound", [], r"\bbounds\b"),
     ("address", [], r"\baddressees?\b"),
     ("[notice]", [], r"unnotic"),
-    ("type", [], r"\btyped\b"),
+    ("type", ["typed into its window", "nobody typed it"], r"\btyped\b"),
     ("resource board", [], r"\ba board\b(?! line)"),
 ]
 

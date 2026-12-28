@@ -6,7 +6,7 @@ description: >
 ---
 
 <take-the-terms>
-Take `turn`, `stamp`, `member`, `root`, `society`, `records`, `peer`, `commons`, `intake`, `commons line`, `#<n>`, `commons item`, and `claim` as the skill `ontology` defines them; never take them in another sense.
+Take `turn`, `stamp`, `member`, `root`, `society`, `records`, `peer`, `commons`, `intake`, `commons line`, `#<n>`, `commons item`, and `claim` as the skill `ontology` defines them.
 </take-the-terms>
 
 <keep-the-commons-in-common>

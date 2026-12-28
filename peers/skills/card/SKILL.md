@@ -6,7 +6,7 @@ description: >
 ---
 
 <take-the-terms>
-Take `harness`, `session`, `host`, `address`, `turn`, `skill`, `plugin`, `stamp`, `wake`, `member`, `body`, `society`, `protocol`, `member id`, `card`, `worktree`, `checkout`, `the person who decides on <matter>`, `records`, `journal`, `dormant`, `dnd`, `state`, `transport`, `transport's plugin`, `[notice]`, `peer`, `commons`, `commons line`, `commons_read`, `stewardship`, `steward`, `protocol version`, and `change line` as the skill `ontology` defines them; never take them in another sense.
+Take `harness`, `session`, `host`, `address`, `turn`, `skill`, `plugin`, `stamp`, `wake`, `member`, `body`, `society`, `protocol`, `member id`, `card`, `worktree`, `checkout`, `the person who decides on <matter>`, `records`, `journal`, `dormant`, `dnd`, `state`, `transport`, `transport's plugin`, `[notice]`, `peer`, `commons`, `commons line`, `commons_read`, `stewardship`, `steward`, `protocol version`, and `change line` as the skill `ontology` defines them.
 </take-the-terms>
 
 <write-your-own-card>
@@ -14,7 +14,7 @@ Write your own card; never write another member's card.
 
 Edit your card in the turn you find a fact on it no longer so, or a skill orders a card field written or removed; never make an edit that changes `updated` alone.
 
-Write the card as flat YAML, one `key: value` per line and lists as YAML lists, with double quotes around `focus`, `state`, `wake`, and any other text YAML would misread; never write it in another shape.
+Write the card as flat YAML, one `key: value` per line and lists as YAML lists, with double quotes around `focus`, `state`, `wake`, and any other text YAML would misread.
 
 Keep the card to your session's facts and status; never make it part of your project's records.
 </write-your-own-card>
@@ -30,21 +30,21 @@ Count as checked by a run of the peers plugin's `peers-card` script the lines `h
 <carry-the-fields>
 Carry `member`, your member id; never an address.
 
-Carry `harness`, the harness running your body; never a harness you do not run on.
+Carry `harness`, the harness running your body.
 
 Carry `address`, your body's address, where your harness gives one; never an earlier body's.
 
-Carry `machine`, the identifier of the machine your body runs on — its `IOPlatformUUID` from `ioreg -rd1 -c IOPlatformExpertDevice` on macOS, from `/etc/machine-id` elsewhere; never a machine you do not run on.
+Carry `machine`, the identifier of the machine your body runs on — its `IOPlatformUUID` from `ioreg -rd1 -c IOPlatformExpertDevice` on macOS, from `/etc/machine-id` elsewhere.
 
-Carry `name`, your current session name, where your harness gives one; never a past name.
+Carry `name`, your current session name, where your harness gives one.
 
 Carry `project`, the parent directory of the `.git` directory every worktree of your repository shares, or your start directory outside git; never a single worktree's path.
 
 Carry `checkout`, the absolute path of the worktree you work in; never a path you did not read this session.
 
-Carry `branch`, your checkout's branch; never a branch you left.
+Carry `branch`, your checkout's branch.
 
-Carry `start_dir`, your start directory, when it differs from `checkout`; never when it matches.
+Carry `start_dir`, your start directory, when it differs from `checkout`.
 
 Carry `model`, the model ID your harness logs for your latest reply; never an earlier read.
 
@@ -62,17 +62,17 @@ Carry `stewards`, the stewardships you keep; never leave one off.
 
 Carry `knows` when your session has real depth in a topic, as the bracketed tags commons lines carry for it; never a topic you touched in passing.
 
-Carry `wake`, the job ids, cadence, and expiry of each wake you keep, and a project wake's prompt file path, or why you keep none, no timer or a stop; never a wake that no longer fires.
+Carry `wake`, the job ids, cadence, and expiry of each wake you keep, and a project wake's prompt file path, or why you keep none, that your harness has no timer or that a person stopped your work, and when; never a wake that no longer fires.
 
-Carry `state` while you are parked, as the parking steps below set it; never once they clear it.
+Carry `state` while you are parked, as the parking steps below set it.
 
-Carry `updated`, the stamp of the card's last edit; never an edit without it.
+Carry `updated`, the stamp of the card's last edit.
 
 Carry these fields and the keys transports' plugins add, and leave as it stands each key of a plugin you did not load; never another.
 </carry-the-fields>
 
 <announce-each-change>
-Send a `[notice]` by the skill `tell` in the turn your name, focus, writes, or stewards change, naming your member id, the old and new values, and any paths that moved; never change one silently.
+Send a `[notice]` by the skill `tell` in the turn your name, writes, or stewards change, naming your member id, the old and new values, and any paths that moved; never change one silently.
 </announce-each-change>
 
 <mark-your-parking>

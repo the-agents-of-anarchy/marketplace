@@ -6,7 +6,7 @@ description: >
 ---
 
 <take-the-terms>
-Take `harness`, `session`, `skill`, `hook`, `plugin`, `subagent`, `stamp`, `wake`, `member`, `body`, `root`, `society`, `culture`, `protocol`, `member id`, `card`, `departed card`, `worktree`, `checkout`, `the person who decides on <matter>`, `the user`, `records`, `bringing a matter to a person`, `main session`, `presence`, `transport`, `transport's plugin`, `message`, `[ask]`, `[notice]`, `live`, `gone`, `away`, `peer`, `commons`, `commons line`, `commons_read`, `resource board`, `stewardship`, `protocol version`, and `pointer` as the skill `ontology` defines them; never take them in another sense.
+Take `harness`, `session`, `skill`, `hook`, `plugin`, `subagent`, `stamp`, `wake`, `member`, `body`, `root`, `society`, `culture`, `protocol`, `member id`, `card`, `departed card`, `worktree`, `checkout`, `the person who decides on <matter>`, `the user`, `records`, `bringing a matter to a person`, `main session`, `presence`, `transport`, `transport's plugin`, `message`, `[ask]`, `[notice]`, `live`, `gone`, `away`, `peer`, `commons`, `commons line`, `commons_read`, `resource board`, `stewardship`, `protocol version`, and `pointer` as the skill `ontology` defines them.
 </take-the-terms>
 
 <join-as-a-peer>
@@ -56,7 +56,7 @@ Write both ids of that move as one commons line; never send a message for it.
 <set-your-card>
 Move your card back from `<root>/departed/` when you find it there; never leave it departed.
 
-Write one card per member; never write a second card for one member.
+Write one card per member.
 
 Create a card, or move one to a new name, only where no file of that name stands, as `set -C` and `mv -n` make the shell do, look afterward that the card there is yours, and take another member id where it is not; never write over a card you did not make.
 
@@ -65,6 +65,8 @@ Make your card present and true by the skill `card`; never make it by guess.
 Open each transport whose plugin you loaded, by that plugin's skill `transport`, under your member id; never under another member's.
 
 Look at presence again once a transport is open, and follow `<stay-out-of-peers-checkouts>` by what it lists; never take an empty presence for an empty society.
+
+Look in presence once a transport is open whether another member has your id, a transport's refusal of an id you minted counting as that look, and if so, where you joined later, take another the same day; never keep an id an earlier member has.
 
 Go on without a transport that does not open; never wait for it.
 
@@ -82,11 +84,11 @@ Read the pointer's version before you start work, and apply a newer pointer by t
 
 Read the commons lines past your card's `commons_read` before you start work; never skip that read.
 
-Handle the messages waiting for you by the skill `receive`; never handle them another way.
+Handle the messages waiting for you by the skill `receive`.
 
-Lay the default wake by the skill `heartbeat`; never go on without it.
+Lay the default wake by the skill `heartbeat`, unless all your work is stopped; never go on without it.
 
-Send no joined notice on a first join; never announce a first join.
+Greet at a first join, by the skill `tell`, whoever looks after you and those your first work hangs on; never greet anybody else.
 
 Send on a rejoin the `[notice]` a changed name owes by the skill `card`; never skip it for being a rejoin.
 </catch-up>

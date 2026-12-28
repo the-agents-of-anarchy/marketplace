@@ -6,11 +6,11 @@ description: >
 ---
 
 <take-the-terms>
-Take `session`, `turn`, `act`, `skill`, `member`, `root`, `protocol`, `card`, `records`, `memento records`, `message`, `[hazard]`, `[ask]`, `[answer]`, `[notice]`, `[quote]`, `seeker`, `leave notice`, `peer`, `commons`, `commons line`, `gossip`, `relaying`, `from:`, `relay:`, `has:`, `claim`, `scribe`, `level 1`, `priority level`, and `draft` as the skill `ontology` defines them; never take them in another sense.
+Take `session`, `turn`, `act`, `skill`, `member`, `root`, `protocol`, `card`, `records`, `memento records`, `message`, `[hazard]`, `[ask]`, `[answer]`, `[notice]`, `[quote]`, `seeker`, `leave notice`, `peer`, `commons`, `commons line`, `gossip`, `relaying`, `from:`, `relay:`, `has:`, `claim`, `scribe`, `level 1`, `priority level`, and `draft` as the skill `ontology` defines them.
 </take-the-terms>
 
 <read-what-arrives>
-End at once, with no act and no answer, a turn that a peer's message starts while all your work is stopped, and handle that message as a late one once you go on; never handle it sooner, whatever its level.
+End at once, with no act and no answer, a turn that a peer's message starts while all your work is stopped, unless it quotes a word that has you go on or answers your check of a line, and handle that message as a late one once you go on; never handle it sooner, whatever its level.
 
 Handle each other message at the moment its priority level sets; never put off a level 1 message past your next step.
 
@@ -42,17 +42,17 @@ Stay silent on an ask when you neither know nor know who knows; never reply to s
 </answer-an-ask>
 
 <hand-on-each-kind>
-Relay a message carrying a `relay:` line by the skill `gossip`; never relay one another way.
+Relay a message carrying a `relay:` line by the skill `gossip`.
 
-Take in a `[quote]` by the skill `quote`; never take one in another way.
+Take in a `[quote]` by the skill `quote`.
 
-Answer a draft by the skill `consent`; never answer one another way.
+Answer a draft by the skill `consent`.
 
-Take in an offered finding or commons line by the skill `adopt`; never take one in another way.
+Take in an offered finding or commons line by the skill `adopt`.
 
-Take a protocol request sent to you as the scribe by the skill `gather`; never take one in another way.
+Take a protocol request sent to you as the scribe by the skill `gather`.
 
-Move the card a leave notice names, while it still sits in `<root>/members/`, by the skill `sweep`; never move it another way.
+Move the card a leave notice names, while it still sits in `<root>/members/`, by the skill `sweep`.
 </hand-on-each-kind>
 
 <keep-the-record>

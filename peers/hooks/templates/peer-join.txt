@@ -1,1 +1,1 @@
-The peer society's folder on this machine is <root>: as a main session, load the skill peers:join, join it, and lay the default wake.
+The peer society's folder on this machine is <root>: as a main session, load the skill peers:join, join it, and, unless all your work is stopped, lay the default wake.

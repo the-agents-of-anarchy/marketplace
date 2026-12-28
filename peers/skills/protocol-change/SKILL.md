@@ -6,11 +6,11 @@ description: >
 ---
 
 <take-the-terms>
-Take `harness`, `session`, `skill`, `member`, `protocol`, `[answer]`, `[notice]`, `reply time`, `leave notice`, `peer`, `stewardship`, `open stewardship`, `protocol version`, `pointer`, `change line`, `protocol change`, `draft`, `round`, `enacted`, `separating`, `bound`, `shipping`, and `reloaded` as the skill `ontology` defines them; never take them in another sense.
+Take `harness`, `session`, `skill`, `member`, `protocol`, `[answer]`, `[notice]`, `reply time`, `leave notice`, `peer`, `stewardship`, `open stewardship`, `protocol version`, `pointer`, `change line`, `protocol change`, `draft`, `round`, `enacted`, `separating`, `bound`, `shipping`, and `reloaded` as the skill `ontology` defines them.
 </take-the-terms>
 
 <time-the-round>
-Set a draft's reply time at least two hours out; never set a shorter one.
+Set a draft's reply time at least two hours out.
 </time-the-round>
 
 <weigh-the-answers>

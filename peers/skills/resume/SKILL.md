@@ -6,11 +6,11 @@ description: >
 ---
 
 <take-the-terms>
-Take `session`, `skill`, `compaction`, `wake`, `member`, `society`, `card`, `transport`, `message`, `kept message`, and `stewardship` as the skill `ontology` defines them; never take them in another sense.
+Take `session`, `skill`, `compaction`, `wake`, `member`, `society`, `card`, `transport`, `message`, `kept message`, and `stewardship` as the skill `ontology` defines them.
 </take-the-terms>
 
 <rejoin>
-Rejoin by the skill `join`; never rejoin another way.
+Rejoin by the skill `join`.
 </rejoin>
 
 <restore-what-the-restart-ended>

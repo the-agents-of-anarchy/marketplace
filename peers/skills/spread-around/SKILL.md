@@ -6,7 +6,7 @@ description: >
 ---
 
 <take-the-terms>
-Take `turn`, `skill`, `society`, `card`, `the person who decides on <matter>`, `state`, `message`, `[notice]`, `live`, `peer`, `commons`, `commons line`, `#<n>`, `commons_read`, `gossip`, and `push` as the skill `ontology` defines them; never take them in another sense.
+Take `turn`, `skill`, `society`, `card`, `the person who decides on <matter>`, `state`, `message`, `[notice]`, `live`, `peer`, `commons`, `commons line`, `#<n>`, `commons_read`, and `gossip` as the skill `ontology` defines them.
 </take-the-terms>
 
 <check-what-you-offer>

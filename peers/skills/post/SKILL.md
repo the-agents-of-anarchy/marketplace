@@ -6,7 +6,7 @@ description: >
 ---
 
 <take-the-terms>
-Take `harness`, `session`, `turn`, `stamp`, `wake`, `member`, `the person who decides on <matter>`, `records`, `bringing a matter to a person`, `brought matter`, `presence`, `dormant`, `dnd`, `state`, `delivery`, `transport`, `message`, `type`, `[hazard]`, `reply time`, `held`, `level 1`, `level 2`, and `priority level` as the skill `ontology` defines them; never take them in another sense.
+Take `harness`, `turn`, `stamp`, `wake`, `member`, `the person who decides on <matter>`, `records`, `bringing a matter to a person`, `brought matter`, `presence`, `dormant`, `dnd`, `state`, `delivery`, `transport`, `message`, `type`, `[hazard]`, `reply time`, `held`, `level 1`, `level 2`, and `priority level` as the skill `ontology` defines them.
 </take-the-terms>
 
 <deliver-or-hold>
@@ -20,7 +20,7 @@ Retry each held message and each owed one at each wake; never let one wait on ch
 
 Deliver each message by one transport that reaches its receiver, and by another only when the first has failed to deliver it; never deliver one message to one receiver by two.
 
-Send a `[hazard]` to a session that is no member by whatever means your harness offers; never leave it unwarned for want of a transport.
+Send a `[hazard]` that no transport delivers, to a member or not, by whatever means your harness offers; never leave anybody unwarned for want of a transport.
 
 Send no message again, whatever its level, by any route or to any receiver, once the person who decides on what leaves the machine, a permission rule, or your harness in any mode has denied permission to send it, until the person allows it; never count such a denial as a failed delivery.
 

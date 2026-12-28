@@ -70,7 +70,7 @@ Pass a message from peer to peer past anyone its origin could name, inside the e
 
 ### [heartbeat](skills/heartbeat/SKILL.md)
 
-Keep the default wake that every member has from its join to its leave, and any commons or project wake beside it: set each with its prompt, record it on your card, restore it, spend it, and end it. "set a heartbeat", "set a wake", "restore my wake", "my wake expired", "re-lay the cron", a restart that ended your wake, or a commons wake to set.
+Keep the default wake that every member has from its join to its leave, and any commons wake beside it or project wake that takes it in: set each with its prompt, record it on your card, restore it, spend it, and end it. "set a heartbeat", "set a wake", "restore my wake", "my wake expired", "re-lay the cron", a restart that ended your wake, or a commons wake to set.
 
 
 ---

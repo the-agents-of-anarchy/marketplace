@@ -6,7 +6,7 @@ description: >
 ---
 
 <take-the-terms>
-Take `records`, `state`, `delivery`, `[ask]`, `[answer]`, `peer`, `commons`, `gossip`, and `pull` as the skill `ontology` defines them; never take them in another sense.
+Take `records`, `state`, `delivery`, `[ask]`, `[answer]`, `peer`, `commons`, and `gossip` as the skill `ontology` defines them.
 </take-the-terms>
 
 <spend-your-own-effort-first>

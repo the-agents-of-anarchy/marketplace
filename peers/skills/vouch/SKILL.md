@@ -6,7 +6,7 @@ description: >
 ---
 
 <take-the-terms>
-Take `session`, `subagent`, `ruling`, `journal`, `message`, `[notice]`, `peer`, `commons`, `gossip`, `relaying`, and `claim` as the skill `ontology` defines them; never take them in another sense.
+Take `session`, `subagent`, `ruling`, `journal`, `message`, `[answer]`, `[notice]`, `peer`, `commons`, `gossip`, `relaying`, and `claim` as the skill `ontology` defines them.
 </take-the-terms>
 
 <check-the-claim>
@@ -14,7 +14,7 @@ Check a claim before you believe it, use it, or pass it on; never pass on a clai
 
 Check a claim about shared files or resources or a session — a peer's, a relayed gossip's, your own belief about your model — against the thing itself; never check it against the claimant's word.
 
-Check a ruling a peer passes on against the journal line of the session it was given to, or against its transcript line where it keeps no journal, either of which counts as the thing itself; never check it against a second-hand message or journal line alone.
+Check a ruling a peer passes on against the journal line of the session it was given to, or against its transcript line where its journal has none, either of which counts as the thing itself; never check it against a second-hand message or journal line alone, except the answer the skill `quote` requires.
 
 Tell its sender by the skill `tell` of a claim you cannot check, the path it rests on being on another machine; never count it as checked.
 

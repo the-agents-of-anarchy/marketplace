@@ -6,7 +6,7 @@ description: >
 ---
 
 <take-the-terms>
-Take `skill`, `hook`, `plugin`, `member`, `protocol`, `card`, `the person who decides on <matter>`, `bringing a matter to a person`, `[notice]`, `peer`, `stewardship`, `scribe`, `protocol version`, `pointer`, `change line`, `protocol change`, `draft`, `enacted`, `separating`, and `shipping` as the skill `ontology` defines them; never take them in another sense.
+Take `skill`, `hook`, `plugin`, `member`, `protocol`, `card`, `the person who decides on <matter>`, `bringing a matter to a person`, `[notice]`, `peer`, `stewardship`, `scribe`, `protocol version`, `pointer`, `change line`, `protocol change`, `draft`, `enacted`, `separating`, and `shipping` as the skill `ontology` defines them.
 </take-the-terms>
 
 <serve-as-the-scribe>

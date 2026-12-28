@@ -6,7 +6,7 @@ description: >
 ---
 
 <take-the-terms>
-Take `session`, `card`, `the person who decides on <matter>`, `bringing a matter to a person`, `brought matter`, `[ask]`, `peer`, `exclusive resource`, `stewardship`, and `go-between` as the skill `ontology` defines them; never take them in another sense.
+Take `session`, `card`, `the person who decides on <matter>`, `bringing a matter to a person`, `brought matter`, `[ask]`, `peer`, `exclusive resource`, `stewardship`, and `go-between` as the skill `ontology` defines them.
 </take-the-terms>
 
 <ask-a-go-between>

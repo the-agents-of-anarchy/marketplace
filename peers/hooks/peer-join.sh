@@ -9,12 +9,30 @@ refuse() {
   exit 0
 }
 
+# Claude Code runs this hook for a session's subagents too, and names one in the hook's input by `agent_id`.
+# A subagent is no member, so it gets no line. No input, or input that is no JSON, prints as ever.
+names_a_subagent() {
+  if command -v jq >/dev/null 2>&1; then
+    printf '%s' "$1" | jq -e 'type == "object" and has("agent_id")' >/dev/null 2>&1
+  else
+    printf '%s' "$1" | tr '\n' ' ' | grep -Eq '^ *\{(.*,)? *"agent_id" *:.*\} *$'
+  fi
+}
+
+# Five seconds at most, so that an input nobody closes cannot stop the line.
+INPUT=""
+[ -t 0 ] || IFS= read -r -d '' -t 5 INPUT || true
+names_a_subagent "$INPUT" && exit 0
+
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PLUGIN_ROOT="${CLAUDE_PLUGIN_ROOT:-$(dirname "$SCRIPT_DIR")}"
 
 # Off switch: PEERS_HOOKS=off or PEERS_JOIN_HOOK=off prints nothing.
 [ "${PEERS_HOOKS:-on}" = "off" ] && exit 0
 [ "${PEERS_JOIN_HOOK:-on}" = "off" ] && exit 0
+
+# A scripted run of Claude Code (`claude -p`) is no main session and joins nothing.
+[ "${CLAUDE_CODE_ENTRYPOINT:-}" = "sdk-cli" ] && exit 0
 
 # Gate: no registry directory, no peer protocol.
 ROOT="${AGENTS_OF_ANARCHY_ROOT:-}"

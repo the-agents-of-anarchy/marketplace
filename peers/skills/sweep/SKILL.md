@@ -6,7 +6,7 @@ description: >
 ---
 
 <take-the-terms>
-Take `member`, `root`, `member id`, `card`, `departed card`, `presence`, `[answer]`, `[notice]`, `leave notice`, `live`, `gone`, `away`, and `peer` as the skill `ontology` defines them; never take them in another sense.
+Take `member`, `root`, `member id`, `card`, `departed card`, `presence`, `[answer]`, `[notice]`, `leave notice`, `live`, `gone`, `away`, and `peer` as the skill `ontology` defines them.
 </take-the-terms>
 
 <check-it-is-gone>

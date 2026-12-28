@@ -6,13 +6,13 @@ description: >
 ---
 
 <take-the-terms>
-Take `session`, `skill`, `member`, `society`, `protocol`, `card`, `[hazard]`, `[notice]`, `exclusive resource`, `stewardship`, `steward`, `open stewardship`, and `go-between` as the skill `ontology` defines them; never take them in another sense.
+Take `session`, `skill`, `member`, `society`, `protocol`, `card`, `[hazard]`, `[notice]`, `exclusive resource`, `stewardship`, `steward`, `open stewardship`, and `go-between` as the skill `ontology` defines them.
 </take-the-terms>
 
 <name-it-on-your-card>
 Take up or release a stewardship by an edit of your card's `stewards` and a `[notice]`; never do either silently.
 
-Keep at most one stewardship as wide as a machine or the society; never take up a second.
+Keep at most one stewardship as wide as a machine or the society.
 
 Take up an open stewardship you can serve; never leave it open.
 </name-it-on-your-card>

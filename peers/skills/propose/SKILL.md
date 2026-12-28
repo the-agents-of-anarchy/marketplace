@@ -6,7 +6,7 @@ description: >
 ---
 
 <take-the-terms>
-Take `stamp`, `protocol`, `journal`, `message`, `message body`, `type`, `[ask]`, `[notice]`, `peer`, `stewardship`, `scribe`, `pointer`, `protocol change`, `draft`, and `round` as the skill `ontology` defines them; never take them in another sense.
+Take `stamp`, `protocol`, `journal`, `message`, `message body`, `type`, `[ask]`, `[notice]`, `peer`, `stewardship`, `scribe`, `pointer`, `protocol change`, `draft`, and `round` as the skill `ontology` defines them.
 </take-the-terms>
 
 <report-a-defect>

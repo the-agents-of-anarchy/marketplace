@@ -6,13 +6,11 @@ description: >
 ---
 
 <take-the-terms>
-Take `session`, `skill`, `member`, `member id`, `state`, `message`, `message body`, `type`, `[ask]`, `[notice]`, `origin`, `seeker`, `live`, `peer`, `gossip`, `relaying`, `scope`, `envelope`, `from:`, `spread:`, `relay:`, and `has:` as the skill `ontology` defines them; never take them in another sense.
+Take `session`, `skill`, `member`, `member id`, `state`, `message`, `message body`, `type`, `[ask]`, `[notice]`, `origin`, `seeker`, `live`, `peer`, `gossip`, `relaying`, `scope`, `envelope`, `from:`, `spread:`, `relay:`, and `has:` as the skill `ontology` defines them.
 </take-the-terms>
 
 <start-a-gossip>
-Originate a gossip `[ask]` by the skill `ask-around`; never originate one by this skill alone.
-
-Originate a gossip `[notice]` by the skill `spread-around`; never originate one by this skill alone.
+Originate a gossip `[ask]` by the skill `ask-around`, and a gossip `[notice]` by the skill `spread-around`; never originate either by this skill alone.
 
 Start each gossip with at most `sqrt(<number of live members>)` peers; never start one with more.
 
@@ -32,7 +30,7 @@ Write the fixed line `relay: pass this on as spread: says, adding yourself to ha
 
 Write `has: <members>`, listing your own member id and each recipient's; never list a member that does not have the gossip.
 
-Count the envelope within the ten-line message body; never exceed ten lines.
+Count the envelope within the message body's ten lines.
 
 Move content that does not fit into a file by the skill `tell`; never name a path one of the gossip's recipients cannot open.
 

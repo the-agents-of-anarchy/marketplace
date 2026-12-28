@@ -6,7 +6,7 @@ description: >
 ---
 
 <take-the-terms>
-Take `compaction`, `wake`, `card`, `records`, `memento records`, `authority check`, `message`, `[notice]`, `origin`, `peer`, `commons`, `commons line`, `commons item`, `commons_read`, and `adoption` as the skill `ontology` defines them; never take them in another sense.
+Take `compaction`, `wake`, `card`, `records`, `memento records`, `authority check`, `message`, `[notice]`, `origin`, `peer`, `commons`, `commons line`, `commons item`, `commons_read`, and `adoption` as the skill `ontology` defines them.
 </take-the-terms>
 
 <read-what-peers-built>
@@ -36,7 +36,7 @@ Extend your project's standing rules with the commons lessons that fit your work
 </adopt-by-your-own-work>
 
 <thank-the-origin>
-Thank the origin of what you adopt by a one-line `[notice]` sent by the skill `tell`; never thank it another way.
+Thank the origin of what you adopt by a one-line `[notice]` sent by the skill `tell`.
 
 Keep adoptions out of the commons; never report one there.
 </thank-the-origin>

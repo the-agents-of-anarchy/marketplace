@@ -1,5 +1,5 @@
 {
-  "description": "SessionStart: a line naming the skill peers:join at startup and fork, and peers:resume at resume, clear, and compaction, while the agents-of-anarchy root exists; PEERS_HOOKS=off silences it",
+  "description": "SessionStart: a line naming the skill peers:join at startup and fork, and peers:resume at resume, clear, and compaction, while the agents-of-anarchy root exists, but for a scripted run or a subagent; PEERS_HOOKS=off silences it",
   "hooks": {
     "SessionStart": [
       {
