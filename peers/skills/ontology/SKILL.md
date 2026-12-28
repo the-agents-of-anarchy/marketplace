@@ -168,7 +168,7 @@ Call a member live while presence lists its member id, it has sent no leave noti
 
 Call a member gone once it sends a leave notice, or once presence lacked its member id at two looks you wrote down, at least seven days apart, by a transport that could list it.
 
-Call a member away while presence lacks its member id and it is not gone; never call free to take its card, its member id, or a stewardship it keeps.
+Call a member away while presence lacks its member id and it is not gone; never call free to take its card, its member id, its checkout, what it writes, or a stewardship it keeps.
 
 Call a peer any live member, seen from another member, whichever machine's root has its card; never call a session that is no member a peer.
 </name-the-messages>

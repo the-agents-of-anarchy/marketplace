@@ -16,15 +16,15 @@ Join as a main session; never join as a subagent.
 </join-as-a-peer>
 
 <stay-out-of-peers-checkouts>
-Learn who is live and what each peer writes from presence and the cards whose member id it lists; never learn it from a card whose member id presence lacks.
+Learn who is live from presence, and what each member that is not gone writes from its card; never take a checkout for free because presence lacks its member's id.
 
-Stop before any write when you start inside a live peer's checkout; never write there first.
+Stop before any write when you start inside another member's checkout, unless that member is gone; never write there first.
 
-Move to a worktree of your own when you start inside a live peer's checkout; never stay in the peer's.
+Move to a worktree of your own when you start inside another member's checkout, unless that member is gone; never stay in that member's.
 
-Send that peer one `[notice]` naming your member id, start directory, and checkout; never move out silently.
+Send that member one `[notice]` naming your member id, start directory, and checkout; never move out silently.
 
-Write outside every live peer's checkout; never write inside one.
+Write outside the checkout of every other member that is not gone, live or away; never write inside one.
 </stay-out-of-peers-checkouts>
 
 <read-the-culture>

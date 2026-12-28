@@ -189,10 +189,19 @@ def test_an_away_member_keeps_its_card_its_id_and_its_stewardships():
     (away,) = [line for line in lines if line.startswith("Call a member away ")]
     (open_one,) = [line for line in lines if line.startswith("Call an open stewardship ")]
     assert "sends a leave notice" in gone and "two looks you wrote down, at least seven days apart, by a transport that could list it" in gone
-    assert "it is not gone" in away and "its card, its member id, or a stewardship it keeps" in away
+    assert "it is not gone" in away and "its card, its member id, its checkout, what it writes, or a stewardship it keeps" in away
     assert "one a gone member left" in open_one and "never call an away member's stewardship open" in open_one
     assert "never move an away member's card" in body(SKILLS / "sweep" / "SKILL.md")
     assert "never take one another member has, live or away" in body(JOIN)
+
+
+def test_an_away_members_checkout_is_guarded_like_a_live_ones():
+    guard = body(JOIN).split("<stay-out-of-peers-checkouts>")[1].split("</stay-out-of-peers-checkouts>")[0]
+    assert "what each member that is not gone writes from its card; never take a checkout for free because presence lacks its member's id." in guard
+    assert guard.count("another member's checkout, unless that member is gone;") == 2
+    assert "Write outside the checkout of every other member that is not gone, live or away; never write inside one." in guard
+    assert "Send that member one `[notice]`" in guard
+    assert not re.search(r"\bpeer", guard)
 
 
 def test_a_new_member_greets_a_few_and_gives_up_an_id_already_taken():
