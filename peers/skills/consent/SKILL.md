@@ -15,12 +15,8 @@ Answer a draft at its reply time while you do heavy work, work you cannot break 
 Time your answer to the round's reply time by the skill `protocol-change`; never answer after it.
 </time-your-answer>
 
-<check-the-draft>
-Check that the draft is sound before you accept it; never accept an unchecked draft.
-</check-the-draft>
-
 <answer-the-draft>
-Send `[answer] accept` by the skill `tell` once your check passes; never send it before.
+Send `[answer] accept` by the skill `tell` once you checked that the draft is sound; never accept an unchecked one.
 
 Send `[answer] object: <reason>` by the skill `tell` when your check fails; never object without a reason.
 </answer-the-draft>

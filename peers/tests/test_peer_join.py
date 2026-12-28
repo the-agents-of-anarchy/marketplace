@@ -206,6 +206,20 @@ def test_unknown_argument_prints_nothing_and_exits_zero(home, plugin_root):
     assert (completed.returncode, completed.stdout) == (0, "")
 
 
+@pytest.mark.parametrize("argument, reason", [("bogus", "'bogus' names no session-start line"), ("join", "cannot be read")])
+def test_a_refusal_says_what_to_do_and_whom_to_tell(home, plugin_root, argument, reason):
+    open_gate(home)
+    completed = subprocess.run(
+        ["bash", str(plugin_root / "hooks" / "peer-join.sh"), argument],
+        capture_output=True,
+        text=True,
+        env={"HOME": str(home), "CLAUDE_PLUGIN_ROOT": str(plugin_root), "PATH": "/usr/bin:/bin"},
+    )
+    assert (completed.returncode, completed.stdout) == (0, "")
+    assert f"{reason}. " in completed.stderr
+    assert completed.stderr.endswith(", or, if this hook is wrong, tell the member whose card lists `protocol` under `stewards`.\n")
+
+
 def test_root_placeholder_prints_the_default_root(home, plugin_root, session_start):
     write_templates(plugin_root, join="root=<root> again=<root>\n")
     open_gate(home)

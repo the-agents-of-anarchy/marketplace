@@ -56,8 +56,10 @@ GOSSIP = SKILLS / "gossip" / "SKILL.md"
 ONTOLOGY = SKILLS / "ontology" / "SKILL.md"
 CARD = SKILLS / "card" / "SKILL.md"
 RESERVE = SKILLS / "reserve" / "SKILL.md"
-MAP_TAG = "map-the-seams-to-claude-code"
-CLAUDE_CODE_TERMS = ["ListAgents", "SessionStart", "CLAUDE_CONFIG_DIR", "/reload-plugins", ".jsonl", "AskUserQuestion"]
+CLAUDE_CODE_TERMS = [
+    "Claude Code", "claude-code", "ListAgents", "SessionStart", "CLAUDE_CONFIG_DIR", "/reload-plugins", ".jsonl", "AskUserQuestion",
+    "CronCreate",
+]
 
 
 def body(path):
@@ -85,19 +87,19 @@ def test_peers_facts_plugin_version_equals_plugin_json(tmp_path):
     assert version == json.loads((PLUGIN.parent / ".claude-plugin" / "marketplace.json").read_text())["plugins"][0]["version"]
 
 
-def test_claude_code_terms_live_only_in_the_one_mapping_tag():
-    text = body(ONTOLOGY)
-    assert text.count(f"<{MAP_TAG}>") == 1
-    inside = text.split(f"<{MAP_TAG}>")[1].split(f"</{MAP_TAG}>")[0]
-    outside = text.replace(inside, "")
-    for term in CLAUDE_CODE_TERMS:
-        assert term in inside, term
-        assert term not in outside, term
+def test_no_skill_names_one_harness_or_a_tool_of_it():
     for skill in SKILLS.glob("*/SKILL.md"):
-        if skill == ONTOLOGY:
-            continue
         for term in CLAUDE_CODE_TERMS:
-            assert term not in body(skill), (skill, term)
+            assert term not in skill.read_text(), (skill, term)
+    assert "Call your loaded skill text reloaded once your harness has loaded it anew;" in body(ONTOLOGY)
+
+
+def test_no_skill_bars_a_harness_and_presence_comes_from_no_harness():
+    for skill in SKILLS.glob("*/SKILL.md"):
+        assert not re.search(r"\bjoin (only )?from a harness\b", body(skill), re.IGNORECASE), skill
+    (presence,) = [line for line in body(ONTOLOGY).splitlines() if line.startswith("Call presence ")]
+    assert "the transports a session opened" in presence
+    assert not re.search(r"harness|Claude Code", presence)
 
 
 NAMELESS = [
@@ -162,14 +164,196 @@ def test_join_reads_the_culture_of_the_society():
 
 def test_card_carries_member_fields_and_drops_ref_fields():
     text = CARD.read_text()
-    for field in ("member", "harness", "address", "machine", "reads"):
+    for field in ("member", "harness", "address", "machine"):
         assert f"Carry `{field}`" in text, field
     assert "`role`" not in text
     assert "Carry `ref`" not in text
     assert "Carry `prior_refs`" not in text
     assert "<root>/members/<member>.yaml" in ONTOLOGY.read_text()
-    assert "<root>/inbox/<member>.md" in ONTOLOGY.read_text()
     assert "<root>/resources.md" in RESERVE.read_text()
+
+
+def test_no_text_keeps_an_inbox_and_a_sender_keeps_what_it_owes():
+    for path in TEXTS:
+        assert not re.search(r"\binbox|`reads`", path.read_text()), path
+    text = body(SKILLS / "post" / "SKILL.md")
+    assert "Write into your records as owed each message, of any type or level, that no transport delivers;" in text
+    assert "Send an owed message once presence lists its receiver, and drop it once it serves nobody any more;" in text
+    (held,) = [line for line in body(ONTOLOGY).splitlines() if line.startswith("Call a message held ")]
+    assert "or one no transport delivered, a held message" in held
+
+
+def test_an_away_member_keeps_its_card_its_id_and_its_stewardships():
+    lines = body(ONTOLOGY).splitlines()
+    (gone,) = [line for line in lines if line.startswith("Call a member gone ")]
+    (away,) = [line for line in lines if line.startswith("Call a member away ")]
+    (open_one,) = [line for line in lines if line.startswith("Call an open stewardship ")]
+    assert "sends a leave notice" in gone and "two looks you wrote down, at least seven days apart, by a transport that could list it" in gone
+    assert "it is not gone" in away and "its card, its member id, or a stewardship it keeps" in away
+    assert "one a gone member left" in open_one and "never call an away member's stewardship open" in open_one
+    assert "never move an away member's card" in body(SKILLS / "sweep" / "SKILL.md")
+    assert "never take one another member has, live or away" in body(JOIN)
+
+
+def test_one_society_stands_in_several_copies_of_its_root():
+    lines = body(ONTOLOGY).splitlines()
+    (society,) = [line for line in lines if line.startswith("Call the society ")]
+    (root,) = [line for line in lines if line.startswith("Call the root ")]
+    (peer,) = [line for line in lines if line.startswith("Call a peer ")]
+    assert "the members whose roots are copies of one folder" in society
+    assert "its cards and its resource board this machine's alone" in root
+    assert "with a card in the root" not in peer
+    for path in TEXTS:
+        assert not re.search(r"shared root|society on this machine", path.read_text()), path
+
+
+def test_a_message_names_a_path_its_receiver_can_open():
+    text = body(SKILLS / "tell" / "SKILL.md")
+    assert "for a receiver on another machine, in one under `<root>` that its copy has" in text
+    assert "the text itself, cut to what the need uses; never send it to read a path it cannot open" in text
+    for name in ("tell", "gossip", "propose"):
+        assert "in a file in your checkout;" not in body(SKILLS / name / "SKILL.md"), name
+
+
+def test_a_ruling_whose_line_cannot_be_opened_is_followed_as_far_as_it_can_be_undone():
+    text = body(SKILLS / "quote" / "SKILL.md")
+    assert "whose journal line you cannot open as far as what you do can be undone" in text
+    assert "never do on it what cannot be undone until somebody who can open the line has checked it" in text
+    assert "never count it as checked" in body(SKILLS / "vouch" / "SKILL.md")
+
+
+def test_a_ruling_whose_line_cannot_be_opened_is_passed_on_with_that_said():
+    assert "and pass it on, saying in it that you could not check that line;" in body(SKILLS / "quote" / "SKILL.md")
+    assert "never pass on a claim you have not checked, but for a ruling by the skill `quote`." in body(SKILLS / "vouch" / "SKILL.md")
+
+
+def test_a_release_notice_goes_to_whoever_must_act():
+    text = body(SKILLS / "ship" / "SKILL.md")
+    (notice,) = [line for line in text.splitlines() if line.startswith("Send `[notice] protocol <version>`")]
+    assert "to each member that has something to do because of the change, naming what" in notice
+    assert "every live peer" not in (SKILLS / "ship" / "SKILL.md").read_text()
+    assert "or the pointer carries it" in body(SKILLS / "propose" / "SKILL.md")
+
+
+def test_no_text_calls_a_config_directory_a_login():
+    for path in [*TEXTS, PLUGIN / "bin" / "peers-card", PLUGIN / "bin" / "peers-facts"]:
+        assert not re.search(r"\blogin", path.read_text()), path
+
+
+OTHER_PLUGINS_OWNER = "Read a decision another plugin's skill gives to the user or to an owner as one of the person who decides on that matter;"
+
+
+# A person's file named by a real handle, or somebody's home directory.
+FILLED_IN_NAME = re.compile(r"\bpeople/(?!<handle>)[\w.-]|/(Users|home)/\w")
+
+
+def test_no_text_calls_a_human_owner_or_names_one():
+    assert OTHER_PLUGINS_OWNER in body(ONTOLOGY)
+    for path in [*NAMELESS, PLUGIN_JSON]:
+        text = path.read_text().replace(OTHER_PLUGINS_OWNER, "")
+        assert not re.search(r"\bowner", text, re.IGNORECASE), path
+        assert not FILLED_IN_NAME.search(text), path
+    assert "author" not in json.loads(PLUGIN_JSON.read_text())
+
+
+MATTERS = [
+    "everything", "the goal", "money", "what leaves the machine", "what cannot be undone", "the standing rules", "what a member is",
+    "what is let in from outside", "the end of a project", "stopping members", "the people themselves",
+]
+
+
+def test_ontology_says_who_decides_on_which_matter():
+    lines = body(ONTOLOGY).splitlines()
+    (person,) = [line for line in lines if line.startswith("Call the person who decides on a matter")]
+    (user,) = [line for line in lines if line.startswith("Call the user ")]
+    (matters,) = [line for line in lines if line.startswith("Count as matters ")]
+    (stop,) = [line for line in lines if line.startswith("Stop at once ")]
+    assert "`<root>/people/<handle>.yaml`" in person and "under `decides:`" in person
+    assert "who decides on everything where no folder `<root>/people/` stands" in user
+    assert "never call an agent or a program the user" in user
+    for matter in MATTERS:
+        assert matter in matters, matter
+    assert "never weigh that word" in stop
+
+
+def test_a_stop_needs_no_proof_and_going_on_needs_a_person_who_decides():
+    lines = body(ONTOLOGY).splitlines()
+    (stop,) = [line for line in lines if line.startswith("Stop at once ")]
+    (check,) = [line for line in lines if line.startswith("Call the authority check ")]
+    assert "at the word of the user, whoever that is, or of one person who decides on stopping members" in stop
+    assert "until the person who decides on everything has you go on" in stop
+    assert "or take a peer's message for it" in stop
+    assert "but for a person's word to stop" in check
+
+
+def test_a_stop_ends_what_it_names_and_everything_where_it_names_nothing():
+    (extent,) = [line for line in body(ONTOLOGY).splitlines() if line.startswith("Stop one thing alone, ")]
+    assert "a command or a task, where that word names it" in extent
+    assert "all your work and your wakes where it names nothing or is unclear" in extent
+    assert "saying in one sentence that you took an unclear word so; never take an unclear word for the narrower" in extent
+
+
+def test_a_message_to_a_stopped_member_waits_until_it_goes_on():
+    lines = [line for line in body(SKILLS / "receive" / "SKILL.md").splitlines() if line.startswith(("End at once", "Handle each", "Check a late"))]
+    stopped, handled, late = lines
+    assert "with no act and no answer, a turn that a peer's message starts while all your work is stopped" in stopped
+    assert "handle that message as a late one once you go on; never handle it sooner, whatever its level" in stopped
+    assert handled.startswith("Handle each other message at the moment its priority level sets;")
+    assert "against current facts before you use it" in late
+
+
+def test_each_skill_names_the_matter_at_its_first_mention_of_a_person():
+    for skill in SKILLS.glob("*/SKILL.md"):
+        if skill == ONTOLOGY:
+            continue
+        text = re.sub(r"<take-the-terms>.*?</take-the-terms>|</?[a-z-]+>", "", body(skill), flags=re.S)
+        first = re.search(r"\bthe person\b(.{0,16})", text)
+        assert not first or first.group(1).startswith(" who decides on"), skill
+
+
+def test_every_member_keeps_the_default_wake_from_join_to_leave():
+    heartbeat = (SKILLS / "heartbeat" / "SKILL.md").read_text()
+    assert "Keep the default wake from your join to your leave, parked or not, unless all your work is stopped;" in heartbeat
+    assert "at each join and resume where your harness shows none" in heartbeat
+    assert "encourages" not in heartbeat
+    assert "Decide whether to keep a wake" not in body(JOIN)
+    assert "Lay the default wake by the skill `heartbeat`" in body(JOIN)
+    assert "Rejoin by the skill `join`;" in body(SKILLS / "resume" / "SKILL.md")
+    for template in ("peer-join.txt", "peer-resume.txt", "peer-compact.txt"):
+        assert "lay the default wake" in (PLUGIN / "hooks" / "templates" / template).read_text(), template
+
+
+def test_a_stopped_member_keeps_no_wake_until_it_may_go_on():
+    (end,) = [line for line in body(SKILLS / "heartbeat" / "SKILL.md").splitlines() if line.startswith("End your wakes ")]
+    assert "as a person's word stops all your work, to set them again only once the person who decides on everything has you go on" in end
+    assert "or why you keep none, no timer or a stop;" in body(CARD)
+    for template in ("peer-resume.txt", "peer-compact.txt"):
+        assert "unless all your work is stopped, lay the default wake" in (PLUGIN / "hooks" / "templates" / template).read_text(), template
+
+
+def test_whoever_provides_the_machine_wakes_a_member_after_an_outage():
+    (duty,) = [
+        (skill.parent.name, line) for skill in SKILLS.glob("*/SKILL.md") for line in body(skill).splitlines() if "whoever provides" in line
+    ]
+    assert duty[0] == "heartbeat"
+    assert "on every harness, to start your session and its first turn after an outage" in duty[1]
+    assert "to wake you where your harness has no timer" in duty[1]
+
+
+DEFAULT_WAKE_PROMPT = (
+    "peers wake: go on with your own work where some lies unfinished and nothing holds it back; otherwise end this turn with no output "
+    "and no write unless something in the society changed since your last wake, a message you owe or hold can go, or a look for volunteer work finds some."
+)
+
+
+def test_each_wake_puts_the_members_own_work_first():
+    lines = body(SKILLS / "heartbeat" / "SKILL.md").splitlines()
+    (default,) = [line for line in lines if line.startswith("Set a default wake ")]
+    (commons,) = [line for line in lines if line.startswith("Set a commons wake ")]
+    (project,) = [line for line in lines if line.startswith("Set a project wake ")]
+    assert f"`{DEFAULT_WAKE_PROMPT}`" in default
+    assert "with the default prompt, its opening `peers commons wake:`" in commons
+    assert "opens with the default prompt's words from `go on` to `finds some`" in project
 
 
 def test_no_text_names_the_old_root():
@@ -180,10 +364,6 @@ def test_no_text_names_the_old_root():
 def test_address_names_harness_host_and_ref():
     text = ONTOLOGY.read_text()
     assert "`<harness>://<host>/<harness-ref>`" in text
-    assert "`claude-code://<host>/<ref>`" in text
-    assert "`scutil --get LocalHostName`" in text
-    assert "`hostname -s`" in text
-    assert "claude-code:<ref>" not in text
 
 
 def test_member_id_unique_within_one_society():

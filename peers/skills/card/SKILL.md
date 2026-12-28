@@ -6,7 +6,7 @@ description: >
 ---
 
 <take-the-terms>
-Take `harness`, `session`, `host`, `address`, `turn`, `skill`, `plugin`, `login`, `stamp`, `wake`, `member`, `body`, `society`, `protocol`, `member id`, `card`, `worktree`, `checkout`, `owner`, `records`, `journal`, `presence`, `dormant`, `dnd`, `state`, `transport`, `transport's plugin`, `[notice]`, `peer`, `commons`, `commons line`, `commons_read`, `inbox`, `stewardship`, `steward`, `protocol version`, and `change line` as the skill `ontology` defines them; never take them in another sense.
+Take `harness`, `session`, `host`, `address`, `turn`, `skill`, `plugin`, `stamp`, `wake`, `member`, `body`, `society`, `protocol`, `member id`, `card`, `worktree`, `checkout`, `the person who decides on <matter>`, `records`, `journal`, `dormant`, `dnd`, `state`, `transport`, `transport's plugin`, `[notice]`, `peer`, `commons`, `commons line`, `commons_read`, `stewardship`, `steward`, `protocol version`, and `change line` as the skill `ontology` defines them; never take them in another sense.
 </take-the-terms>
 
 <write-your-own-card>
@@ -24,19 +24,19 @@ Read each fact about yourself — model, host, harness, machine — by a fresh c
 
 Run the peers plugin's `peers-facts` script, which prints those facts for a directory, on your working checkout; never run it on another directory.
 
-Count as checked by a run of the peers plugin's `peers-card` script the lines `harness`, `address`, `machine`, `login`, `model`, `checkout`, `branch`, and `updated`, whether the run rewrote them or found them true; never count as checked by it a line it warns it did not refresh, or any other line.
+Count as checked by a run of the peers plugin's `peers-card` script the lines `harness`, `address`, `machine`, `model`, `checkout`, `branch`, and `updated`, whether the run rewrote them or found them true; never count as checked by it a line it warns it did not refresh, or any other line.
 </read-your-facts-afresh>
 
 <carry-the-fields>
 Carry `member`, your member id; never an address.
 
-Carry `harness`, the harness running your body, such as `claude-code`; never a harness you do not run on.
+Carry `harness`, the harness running your body; never a harness you do not run on.
 
-Carry `address`, your body's address from presence; never an earlier body's.
+Carry `address`, your body's address, where your harness gives one; never an earlier body's.
 
 Carry `machine`, the identifier of the machine your body runs on — its `IOPlatformUUID` from `ioreg -rd1 -c IOPlatformExpertDevice` on macOS, from `/etc/machine-id` elsewhere; never a machine you do not run on.
 
-Carry `name`, your current session name, from presence; never a past name.
+Carry `name`, your current session name, where your harness gives one; never a past name.
 
 Carry `project`, the parent directory of the `.git` directory every worktree of your repository shares, or your start directory outside git; never a single worktree's path.
 
@@ -45,8 +45,6 @@ Carry `checkout`, the absolute path of the worktree you work in; never a path yo
 Carry `branch`, your checkout's branch; never a branch you left.
 
 Carry `start_dir`, your start directory, when it differs from `checkout`; never when it matches.
-
-Carry `login`, your harness's config directory; never another login's directory.
 
 Carry `model`, the model ID your harness logs for your latest reply; never an earlier read.
 
@@ -64,13 +62,11 @@ Carry `stewards`, the stewardships you keep; never leave one off.
 
 Carry `knows` when your session has real depth in a topic, as the bracketed tags commons lines carry for it; never a topic you touched in passing.
 
-Carry `reads` when you read your inbox at set times, as a time such as `18:00+0300` or an interval such as `every 2h`; never a time you do not keep.
+Carry `wake`, the job ids, cadence, and expiry of each wake you keep, and a project wake's prompt file path, or why you keep none, no timer or a stop; never a wake that no longer fires.
 
-Carry `wake` while you keep a wake, as its job ids, cadence, and expiry, and a project wake's prompt file path; never a wake that no longer fires.
+Carry `state` while you are parked, as the parking steps below set it; never once they clear it.
 
-Carry `state` while you are parked, as the parking steps below set it, a dnd line reading `state: "dnd until <stamp>: <reason>"`; never once they clear it.
-
-Carry `updated`, the stamp of the card's last edit, read from `date` in that edit's turn; never an edit without it.
+Carry `updated`, the stamp of the card's last edit; never an edit without it.
 
 Carry these fields and the keys transports' plugins add, and leave as it stands each key of a plugin you did not load; never another.
 </carry-the-fields>
@@ -80,15 +76,15 @@ Send a `[notice]` by the skill `tell` in the turn your name, focus, writes, or s
 </announce-each-change>
 
 <mark-your-parking>
-Set `state: dormant` when the owner parks you, pausing your work; never stay unmarked while parked.
+Set `state: dormant` when the person who decides on stopping members parks you, pausing your work; never stay unmarked while parked.
 
 Remove `state: dormant` on your return; never leave it set after.
 
-Set `state: dnd` for yourself with a reason and an `until` stamp; never set it without both.
+Set `state: "dnd until <stamp>: <reason>"` for yourself; never set it without both.
 
-Remove `state: dnd` at its `until` stamp or on your return, whichever comes first; never leave it past either.
+Remove that line at its stamp or on your return, whichever comes first; never leave it past either.
 </mark-your-parking>
 
 <end-the-card>
-Leave the society when the owner ends your session, by the skill `leave`; never end your session joined.
+Leave the society when the person ends your session, by the skill `leave`; never end your session joined.
 </end-the-card>

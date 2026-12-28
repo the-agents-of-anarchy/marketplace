@@ -6,7 +6,7 @@ description: >
 ---
 
 <take-the-terms>
-Take `session`, `skill`, `member`, `member id`, `checkout`, `state`, `message`, `message body`, `type`, `[ask]`, `[notice]`, `origin`, `seeker`, `live`, `peer`, `gossip`, `relaying`, `scope`, `envelope`, `from:`, `spread:`, `relay:`, and `has:` as the skill `ontology` defines them; never take them in another sense.
+Take `session`, `skill`, `member`, `member id`, `state`, `message`, `message body`, `type`, `[ask]`, `[notice]`, `origin`, `seeker`, `live`, `peer`, `gossip`, `relaying`, `scope`, `envelope`, `from:`, `spread:`, `relay:`, and `has:` as the skill `ontology` defines them; never take them in another sense.
 </take-the-terms>
 
 <start-a-gossip>
@@ -34,7 +34,7 @@ Write `has: <members>`, listing your own member id and each recipient's; never l
 
 Count the envelope within the ten-line message body; never exceed ten lines.
 
-Move content that does not fit into a file in your checkout whose path the message body names; never cut it to fit.
+Move content that does not fit into a file by the skill `tell`; never name a path one of the gossip's recipients cannot open.
 
 Send the gossip as a message by the skill `tell`; never send it under a type of your own.
 </build-the-envelope>
@@ -46,17 +46,13 @@ Pass a gossip with no `spread:` line, or one naming no scope, to at least one me
 
 Pick the recipients among peers by any means within the origin's `spread:`; never narrow them by a constraint the origin did not set.
 
-Add yourself to `has:` before you pass a gossip on; never pass it on before adding yourself.
-
-Add each recipient to `has:` as you send to it; never add a member that does not have the gossip.
+Add yourself and each recipient to `has:` before you pass a gossip on; never add another member.
 
 Skip each member on `has:` when you relay; never pass a gossip to a member already on it.
 
 Read `has:` as local to the path its copy travelled; never read a second copy of one gossip as a new gossip.
 
-Relay a gossip once, however many copies reach you; never relay a copy of one you already relayed.
-
-Answer a gossip once, however many copies reach you; never answer a copy of one you already answered.
+Relay a gossip once, and answer it once, however many copies reach you; never do either again for a later copy.
 
 Keep `from:`, `spread:`, and `relay:` as the origin wrote them; never change them.
 

@@ -6,7 +6,7 @@ description: >
 ---
 
 <take-the-terms>
-Take `session`, `turn`, `skill`, `hook`, `subagent`, `stamp`, `checkout`, `main session`, `card`, `state`, `delivery`, `message`, `message body`, `type`, `[hazard]`, `[answer]`, `[notice]`, `peer`, `escalation`, and `priority level` as the skill `ontology` defines them; never take them in another sense.
+Take `session`, `turn`, `skill`, `hook`, `subagent`, `stamp`, `root`, `checkout`, `main session`, `card`, `state`, `delivery`, `message`, `message body`, `type`, `[hazard]`, `[answer]`, `[notice]`, `peer`, `escalation`, and `priority level` as the skill `ontology` defines them; never take them in another sense.
 </take-the-terms>
 
 <send-as-a-main-session>
@@ -20,7 +20,7 @@ Send to the peers a message concerns; never send to a peer it does not concern.
 
 Weigh a peer's time and effort above your own in each send; never weigh your own minute above a peer's.
 
-Send freely to a peer whose card carries no `state` — to learn, teach, ask, or aid — with no emergency and no proof of gain; never wait for either before sending.
+Send freely to a peer whose card shows you no `state` — to learn, teach, ask, or aid — with no emergency and no proof of gain; never wait for either before sending.
 
 Send a `[hazard]` to every session it endangers, joined or not, in any project, whatever its state; never narrow a hazard's receivers to save effort.
 
@@ -54,9 +54,9 @@ Keep the message body to facts and paths on one topic; never mix topics in one m
 
 Keep the message body to ten lines; never exceed ten lines.
 
-Put longer content in a file in your checkout; never paste it into the message body.
+Put longer content in a file in your checkout, or, for a receiver on another machine, in one under `<root>` that its copy has, and name its path in the message body; never paste the content there.
 
-Name that file's path in the message body; never send the message body without it.
+Send a receiver that can open no such file the text itself, cut to what the need uses; never send it to read a path it cannot open.
 </write-the-message>
 
 <hand-it-on>

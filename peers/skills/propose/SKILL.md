@@ -6,7 +6,7 @@ description: >
 ---
 
 <take-the-terms>
-Take `stamp`, `protocol`, `checkout`, `journal`, `type`, `[ask]`, `[notice]`, `peer`, `stewardship`, `scribe`, `protocol change`, `draft`, and `round` as the skill `ontology` defines them; never take them in another sense.
+Take `stamp`, `protocol`, `journal`, `message`, `message body`, `type`, `[ask]`, `[notice]`, `peer`, `stewardship`, `scribe`, `pointer`, `protocol change`, `draft`, and `round` as the skill `ontology` defines them; never take them in another sense.
 </take-the-terms>
 
 <report-a-defect>
@@ -16,11 +16,9 @@ Send the scribe `[notice] protocol: <defect>` by the skill `tell` for each defec
 <propose-a-change>
 Send the scribe `[ask] protocol: <change>` by the skill `tell` to propose a change; never send it under a type of your own.
 
-Put the problem, its evidence as a journal path with the exact stamp, and the wording in a file in your checkout; never send a summary in place of the file.
+Put the problem, its evidence as the journal line with its path and exact stamp, and the wording in a file by the skill `tell`, or in the message body where they fit; never send a summary in their place.
 
-Inline that file's content when it fits in ten lines; never inline more than ten lines.
-
-Keep a request open until the scribe reports its outcome; never close it on silence.
+Keep a request open until the scribe reports its outcome or the pointer carries it; never close it on silence.
 
 Expect your request's outcome when its round closes by the skill `protocol-change`; never expect it sooner.
 

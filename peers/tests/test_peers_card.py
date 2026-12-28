@@ -85,6 +85,17 @@ def run_card(home, repo, stub_path, fixed_clock, transcript):
     return run
 
 
+WHOM_TO_TELL = ", or, if this script is wrong, tell the member whose card lists `protocol` under `stewards`."
+
+
+def assert_refused(result, reason):
+    """The refusal gives the reason, then one sentence with what to do and whom to tell."""
+    message = result.stderr.strip()
+    assert message.startswith(f"error: {reason}. "), message
+    assert message.endswith(WHOM_TO_TELL), message
+    assert message[len(f"error: {reason}. "):-len(WHOM_TO_TELL)].strip(), message
+
+
 def lines_of(path):
     return dict(line.partition(": ")[::2] for line in path.read_text().splitlines())
 
@@ -100,12 +111,11 @@ def test_address_names_the_host_and_the_ref(run_card, card):
     assert lines_of(card)["address"] == f"claude-code://{HOST}/{REF}"
 
 
-@pytest.mark.parametrize("key", ["harness", "machine", "login", "model", "checkout", "branch"])
-def test_checked_facts_replace_their_card_lines(run_card, card, home, repo, key):
+@pytest.mark.parametrize("key", ["harness", "machine", "model", "checkout", "branch"])
+def test_checked_facts_replace_their_card_lines(run_card, card, repo, key):
     expected = {
         "harness": "claude-code",
         "machine": MACHINE,
-        "login": str(home / ".claude"),
         "model": MODEL,
         "checkout": str(repo.resolve()),
         "branch": "main",
@@ -114,7 +124,7 @@ def test_checked_facts_replace_their_card_lines(run_card, card, home, repo, key)
     assert lines_of(card)[key] == expected[key]
 
 
-FACT_KEYS = ("harness", "address", "machine", "login", "model", "checkout", "branch", "updated")
+FACT_KEYS = ("harness", "address", "machine", "model", "checkout", "branch", "updated")
 UNFINISHED_CARD = (
     CARD
     + "\n# note: not a fact\nknows:\n  - gossip\n  model: indented, so not the model line\nmodel_note: kept"
@@ -133,6 +143,12 @@ def test_other_lines_stay_byte_identical(run_card, tmp_path):
     assert non_fact_lines(after) == non_fact_lines(UNFINISHED_CARD)
     assert len(after.split("\n")) == len(UNFINISHED_CARD.split("\n"))
     assert not after.endswith("\n")
+
+
+def test_a_login_line_an_earlier_card_carries_is_left_alone(run_card, card):
+    result = run_card("--ref", REF, str(card))
+    assert lines_of(card)["login"] == "/old/login"
+    assert "login" not in result.stderr
 
 
 def test_dry_run_prints_the_diff_and_leaves_the_card(run_card, card, fixed_clock):
@@ -156,7 +172,7 @@ def test_a_failed_rewrite_leaves_the_card_and_exits_2(run_card, card, stub_path)
     stub_path(awk=CUT_REWRITE_AWK)
     result = run_card("--ref", REF, str(card))
     assert result.returncode == 2, result.stderr
-    assert "could not rewrite" in result.stderr
+    assert_refused(result, f"could not rewrite {card}; nothing changed")
     assert card.read_text() == CARD
 
 
@@ -174,7 +190,7 @@ def test_missing_card_exits_2_and_creates_nothing(run_card, tmp_path):
     absent = tmp_path / "absent.md"
     result = run_card("--ref", REF, str(absent))
     assert result.returncode == 2
-    assert result.stderr.strip() == f"error: {absent} is not a card file"
+    assert_refused(result, f"{absent} is not a card file")
     assert not absent.exists()
 
 
@@ -187,21 +203,21 @@ def test_directory_as_card_exits_2(run_card, tmp_path):
 def test_bad_ref_exits_2_and_leaves_the_card(run_card, card, ref):
     result = run_card("--ref", ref, str(card))
     assert result.returncode == 2
-    assert result.stderr.strip() == f"error: ref '{ref}' is not six lowercase hex characters"
+    assert_refused(result, f"ref '{ref}' is not six lowercase hex characters")
     assert card.read_text() == CARD
 
 
 def test_missing_ref_exits_2_and_leaves_the_card(run_card, card):
     result = run_card(str(card))
     assert result.returncode == 2
-    assert result.stderr.strip() == "error: --ref <6hex> is required"
+    assert_refused(result, "--ref <6hex> is required")
     assert card.read_text() == CARD
 
 
 def test_unknown_option_exits_2(run_card, card):
     result = run_card("--bogus", "--ref", REF, str(card))
     assert result.returncode == 2
-    assert result.stderr.strip() == "error: unknown option --bogus"
+    assert_refused(result, "unknown option --bogus")
     assert card.read_text() == CARD
 
 
@@ -209,19 +225,19 @@ def test_unknown_option_exits_2(run_card, card):
 def test_option_without_a_value_exits_2(run_card, card, option):
     result = run_card("--ref", REF, str(card), option)
     assert result.returncode == 2
-    assert result.stderr.strip() == f"error: {option} needs a value"
+    assert_refused(result, f"{option} needs a value")
 
 
 def test_two_card_paths_exit_2(run_card, card):
     result = run_card("--ref", REF, str(card), str(card))
     assert result.returncode == 2
-    assert result.stderr.strip() == "error: more than one card path"
+    assert_refused(result, "more than one card path")
 
 
 def test_no_card_path_exits_2(run_card):
     result = run_card("--ref", REF)
     assert result.returncode == 2
-    assert result.stderr.strip() == "error: card path is required"
+    assert_refused(result, "card path is required")
 
 
 def test_help_prints_usage_and_exits_0(run_card):
@@ -247,6 +263,17 @@ def test_outside_claude_code_keeps_harness_and_address_and_warns(run_card, card,
     assert "warning: address not refreshed: no checked fact" in result.stderr
 
 
+@pytest.mark.parametrize("ref", [(), ("--ref", "a-long-foreign-ref")], ids=["no-ref", "foreign-ref"])
+def test_an_unknown_harness_gets_the_lines_it_can_have_and_the_rest_named(run_card, card, repo, fixed_clock, ref):
+    before = lines_of(card)
+    result = run_card(*ref, str(card), CLAUDECODE="")
+    assert result.returncode == 0, result.stderr
+    changed = {"machine": MACHINE, "checkout": str(repo.resolve()), "branch": "main", "updated": fixed_clock.stamp}
+    assert lines_of(card) == {**before, **changed}
+    for key in ("harness", "address", "model"):
+        assert f"warning: {key} not refreshed: no checked fact" in result.stderr
+
+
 def test_outside_git_keeps_checkout_and_branch_and_warns(run_card, card, tmp_path):
     plain = tmp_path / "plain"
     plain.mkdir()
@@ -264,7 +291,7 @@ def test_fact_without_a_card_line_is_not_added_and_noted(run_card, tmp_path):
     result = run_card("--ref", REF, str(path))
     assert result.returncode == 0, result.stderr
     assert len(path.read_text().splitlines()) == 2
-    for key in ("harness", "address", "machine", "login", "model", "checkout", "branch"):
+    for key in ("harness", "address", "machine", "model", "checkout", "branch"):
         assert f"note: card has no {key} line; not added" in result.stderr
     assert "note: card has no updated line" not in result.stderr
 
@@ -272,7 +299,7 @@ def test_fact_without_a_card_line_is_not_added_and_noted(run_card, tmp_path):
 def test_empty_name_exits_2(run_card, card):
     result = run_card("--name", "", "--ref", REF, str(card))
     assert result.returncode == 2
-    assert result.stderr.strip() == "error: --name needs a value"
+    assert_refused(result, "--name needs a value")
     assert card.read_text() == CARD
 
 

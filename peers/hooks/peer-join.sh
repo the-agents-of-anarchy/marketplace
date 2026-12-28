@@ -2,6 +2,13 @@
 # SessionStart: print the session-start line. Argument: join | resume | compact.
 # Silent unless the registry root exists. Never creates it. Never fails the session.
 set -u
+
+# Says on stderr why no line is printed, and ends well: $1 says what is wrong, $2 what to do about it.
+refuse() {
+  echo "error: $1. $2, or, if this hook is wrong, tell the member whose card lists \`protocol\` under \`stewards\`." >&2
+  exit 0
+}
+
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PLUGIN_ROOT="${CLAUDE_PLUGIN_ROOT:-$(dirname "$SCRIPT_DIR")}"
 
@@ -20,11 +27,11 @@ fi
 
 case "${1:-}" in
   join|resume|compact) ;;
-  *) exit 0 ;;
+  *) refuse "'${1:-}' names no session-start line" "Pass join, resume, or compact" ;;
 esac
 
 TEMPLATE="$PLUGIN_ROOT/hooks/templates/peer-$1.txt"
-[ -f "$TEMPLATE" ] && [ -r "$TEMPLATE" ] || exit 0
+[ -f "$TEMPLATE" ] && [ -r "$TEMPLATE" ] || refuse "$TEMPLATE cannot be read" "Install the plugin peers again"
 
 ESCAPED_ROOT="$(printf '%s' "$ROOT" | sed -e 's/[&|\\]/\\&/g')"
 sed -e "s|<root>|$ESCAPED_ROOT|g" "$TEMPLATE" 2>/dev/null

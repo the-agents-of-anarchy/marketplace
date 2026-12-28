@@ -6,7 +6,7 @@ description: >
 ---
 
 <take-the-terms>
-Take `turn`, `skill`, `society`, `card`, `owner`, `state`, `message`, `[notice]`, `live`, `peer`, `commons`, `commons line`, `#<n>`, `commons_read`, `gossip`, and `push` as the skill `ontology` defines them; never take them in another sense.
+Take `turn`, `skill`, `society`, `card`, `the person who decides on <matter>`, `state`, `message`, `[notice]`, `live`, `peer`, `commons`, `commons line`, `#<n>`, `commons_read`, `gossip`, and `push` as the skill `ontology` defines them; never take them in another sense.
 </take-the-terms>
 
 <check-what-you-offer>
@@ -24,7 +24,7 @@ Carry the distilled thing itself; never carry where to find it alone.
 </spread-a-finding-by-gossip>
 
 <send-commons-lines>
-Send a commons line that helps a live peer's current work, judged by meaning against its card, as a `[notice] commons: <#n list>` carrying the line; never broadcast a line.
+Send a commons line that helps a live peer's current work, judged by meaning against its card or its work, as a `[notice] commons: <#n list>` carrying the line; never broadcast a line.
 
 Batch the lines going to one peer in a turn into one such notice; never send one message per line.
 
@@ -32,7 +32,7 @@ End a message already going to a peer with at most one line `commons: <n> lines 
 </send-commons-lines>
 
 <spread-the-rest-around>
-Carry deferred matters and new ideas to the society's public discourse, the commons and peer messages; never park them with the owner.
+Carry deferred matters and new ideas to the society's public discourse, the commons and peer messages; never park them with the person who decides on them.
 
 Leave to the commons a lesson no sentence above sends; never send it by this skill.
 </spread-the-rest-around>

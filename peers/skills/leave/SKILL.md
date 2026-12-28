@@ -2,11 +2,11 @@
 name: leave
 description: >
   Leave the society: release what you keep, end your wake, announce the leaving, and move your card to departed.
-  "leave the society", "end this session", "I'm done here", "shut down", "hand off and exit", or the owner ending your session.
+  "leave the society", "end this session", "I'm done here", "shut down", "hand off and exit", or the person who decides on stopping members ending your session.
 ---
 
 <take-the-terms>
-Take `session`, `wake`, `member`, `root`, `society`, `protocol`, `card`, `departed card`, `owner`, `[ask]`, `leave notice`, `peer`, and `stewardship` as the skill `ontology` defines them; never take them in another sense.
+Take `session`, `wake`, `member`, `root`, `society`, `protocol`, `card`, `departed card`, `the person who decides on <matter>`, `[ask]`, `leave notice`, `peer`, and `stewardship` as the skill `ontology` defines them; never take them in another sense.
 </take-the-terms>
 
 <release-what-you-keep>

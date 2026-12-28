@@ -80,10 +80,15 @@ def test_model_is_last_real_assistant_model(home, workdir):
         assistant("claude-real-model", [agent_call]),
         assistant("<synthetic>"),
     ])
-    facts = run(home, workdir, CLAUDE_CODE_SESSION_ID=SID)
+    facts = run(home, workdir, CLAUDECODE="1", CLAUDE_CODE_SESSION_ID=SID)
     assert facts["model"] == "claude-real-model"
     assert facts["session_id"] == SID
-    assert facts["login"] == str(home / ".claude")
+
+
+def test_no_fact_calls_a_config_directory_a_login(home, workdir, tmp_path):
+    facts = run(home, workdir, CLAUDECODE="1", CLAUDE_CODE_SESSION_ID=SID, CLAUDE_CONFIG_DIR=str(tmp_path / "cfg"))
+    assert "login" not in facts
+    assert str(tmp_path / "cfg") not in facts.values()
 
 
 def test_newest_transcript_wins(home, workdir):
@@ -93,7 +98,7 @@ def test_newest_transcript_wins(home, workdir):
     new = d / f"{SID}.jsonl"
     new.write_text(json.dumps(assistant("new-model")) + "\n")
     os.utime(old, (1, 1))
-    facts = run(home, workdir, CLAUDE_CODE_SESSION_ID=SID)
+    facts = run(home, workdir, CLAUDECODE="1", CLAUDE_CODE_SESSION_ID=SID)
     assert facts["model"] == "new-model"
 
 
@@ -105,7 +110,7 @@ def test_missing_session_id_omits_model_and_id(home, workdir):
 
 
 def test_missing_transcript_omits_model(home, workdir):
-    facts = run(home, workdir, CLAUDE_CODE_SESSION_ID=SID)
+    facts = run(home, workdir, CLAUDECODE="1", CLAUDE_CODE_SESSION_ID=SID)
     assert "model" not in facts
 
 
@@ -114,9 +119,8 @@ def test_config_dir_override(home, workdir, tmp_path):
     d = cfg / "projects" / "p"
     d.mkdir(parents=True)
     (d / f"{SID}.jsonl").write_text(json.dumps(assistant("cfg-model")) + "\n")
-    facts = run(home, workdir, CLAUDE_CODE_SESSION_ID=SID, CLAUDE_CONFIG_DIR=str(cfg))
+    facts = run(home, workdir, CLAUDECODE="1", CLAUDE_CODE_SESSION_ID=SID, CLAUDE_CONFIG_DIR=str(cfg))
     assert facts["model"] == "cfg-model"
-    assert facts["login"] == str(cfg)
 
 
 def test_git_repo_facts(home, tmp_path):
@@ -206,7 +210,16 @@ def test_bad_argument_exits_2(home, workdir, bad):
         env={"PATH": os.environ["PATH"], "HOME": str(home)},
     )
     assert result.returncode == 2
-    assert result.stderr.strip() == f"error: {target} is not a directory"
+    assert result.stderr.strip() == (
+        f"error: {target} is not a directory. Name your working checkout, "
+        "or, if this script is wrong, tell the member whose card lists `protocol` under `stewards`."
+    )
+
+
+def test_another_harness_gets_no_fact_of_claude_codes(home, workdir):
+    write_transcript(home, [assistant("claude-real-model")])
+    facts = run(home, workdir, CLAUDE_CODE_SESSION_ID=SID)
+    assert not {"harness", "model", "session_id"} & facts.keys()
 
 
 def test_harness_reported_inside_claude_code(home, workdir):

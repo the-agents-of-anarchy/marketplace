@@ -1,11 +1,18 @@
 #!/usr/bin/env bash
-# Prints facts a Claude Code session states about itself on its member card, one `key: value` per line; omits a key whose source is absent.
+# Prints facts a session states about itself on its member card, one `key: value` per line; omits a key whose source is absent.
+# `harness`, `model`, and `session_id` it can read on Claude Code alone.
 set -u
 plugin_json="$(cd "$(dirname "$0")/.." 2>/dev/null && pwd)/.claude-plugin/plugin.json"
 
-if [ $# -ge 1 ] && [ ! -d "$1" ]; then
-  echo "error: $1 is not a directory" >&2
+# Refuses a run: $1 says what is wrong.
+fail() {
+  echo "error: $1. Name your working checkout, or, if this script is wrong, tell the member whose card lists \`protocol\` under \`stewards\`." >&2
   exit 2
+}
+
+if [ $# -ge 1 ]; then
+  [ -d "$1" ] || fail "$1 is not a directory"
+  cd "$1" 2>/dev/null || fail "$1 cannot be entered"
 fi
 
 date '+stamp: %Y-%m-%dT%H:%M%z'
@@ -20,22 +27,21 @@ fi
 [ -n "$host" ] && echo "host: $host"
 [ -n "$machine" ] && echo "machine: $machine"
 
-[ -n "${CLAUDECODE:-}" ] && echo "harness: claude-code"
-
-login="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
-sid="${CLAUDE_CODE_SESSION_ID:-}"
+sid=""
+if [ -n "${CLAUDECODE:-}" ]; then
+  echo "harness: claude-code"
+  sid="${CLAUDE_CODE_SESSION_ID:-}"
+fi
 
 if [ -n "$sid" ] && command -v jq >/dev/null 2>&1; then
-  transcript=$(ls -t "$login"/projects/*/"$sid".jsonl 2>/dev/null | head -1)
+  transcript=$(ls -t "${CLAUDE_CONFIG_DIR:-$HOME/.claude}"/projects/*/"$sid".jsonl 2>/dev/null | head -1)
   if [ -n "$transcript" ]; then
     model=$(jq -r 'select(.type=="assistant" and (.message.model // "") != "" and .message.model != "<synthetic>") | .message.model' "$transcript" 2>/dev/null | tail -1)
     [ -n "$model" ] && echo "model: $model"
   fi
 fi
 [ -n "$sid" ] && echo "session_id: $sid"
-echo "login: $login"
 
-[ $# -ge 1 ] && { cd "$1" || exit 2; }
 cwd=$(pwd)
 echo "cwd: $cwd"
 

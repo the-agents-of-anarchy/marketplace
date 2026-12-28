@@ -10,11 +10,9 @@ Take `compaction`, `wake`, `card`, `records`, `memento records`, `authority chec
 </take-the-terms>
 
 <read-what-peers-built>
-Compare the commons line count with your card's `commons_read`; never skip the comparison.
+Compare the commons line count with your card's `commons_read`, and read the lines past it when the count grew; never skip the comparison.
 
-Read the commons lines past `commons_read` when the count grew; never reread them when it did not.
-
-Set `commons_read` to the line count up to which you have now read every line, by the skill `card`; never set it past what you read.
+Set `commons_read` by the skill `card` once you have read them; never set it past what you read.
 
 Search the commons with `grep -i` before starting work in an area; never start it unsearched.
 
