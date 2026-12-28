@@ -6,7 +6,7 @@ description: >
 ---
 
 <take-the-terms>
-Take `turn`, `skill`, `member`, `society`, `protocol`, `[ask]`, `reply time`, `live`, `peer`, `scribe`, `protocol change`, `draft`, `round`, `enacted`, `separating`, and `shipping` as the skill `ontology` defines them; never take them in another sense.
+Take `turn`, `skill`, `member`, `society`, `protocol`, `[ask]`, `reply time`, `live`, `peer`, `scribe`, `protocol change`, `draft`, `round`, `enacted`, `separating`, and `shipping` as the skill `ontology` defines them.
 </take-the-terms>
 
 <weigh-the-round>

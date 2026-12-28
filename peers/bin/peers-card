@@ -4,25 +4,27 @@ set -u
 readonly EXIT_BAD_INPUT=2
 readonly DIFF_FOUND=1
 readonly REF_PATTERN='^[0123456789abcdef]{6}$'
-readonly FACT_KEYS=(harness address machine login model checkout branch updated)
+readonly FACT_KEYS=(harness address machine model checkout branch updated)
+readonly PASS_THE_REF="Pass the six characters that ListAgents shows for your own session"
 DRY_RUN=0
 NAME=""
 REFRESHED=""
 STAGED=""
 readonly FACTS_SCRIPT="$(cd "$(dirname "$0")" && pwd)/peers-facts"
 
+# Refuses a run: $1 says what is wrong, $2 what to do about it.
 fail() {
-  echo "error: $1" >&2
+  echo "error: $1. $2, or, if this script is wrong, tell the member whose card lists \`protocol\` under \`stewards\`." >&2
   exit $EXIT_BAD_INPUT
 }
 
 require_card_file() {
-  [ -f "$1" ] || fail "$1 is not a card file"
+  [ -f "$1" ] || fail "$1 is not a card file" "Name the file of your own card"
 }
 
 require_ref() {
-  [ -n "${REF+set}" ] || fail "--ref <6hex> is required"
-  [[ $REF =~ $REF_PATTERN ]] || fail "ref '$REF' is not six lowercase hex characters"
+  [ -n "${REF+set}" ] || fail "--ref <6hex> is required" "$PASS_THE_REF"
+  [[ $REF =~ $REF_PATTERN ]] || fail "ref '$REF' is not six lowercase hex characters" "$PASS_THE_REF"
 }
 
 fact_of() {
@@ -38,7 +40,7 @@ fact_updates() {
   host=$(fact_of host "$facts")
   harness=$(fact_of harness "$facts")
   echo_if_present name "$name"
-  for key in harness machine login model checkout branch; do
+  for key in harness machine model checkout branch; do
     echo_if_present "$key" "$(fact_of "$key" "$facts")"
   done
   [ "$harness" = claude-code ] && echo_if_present address "${host:+claude-code://$host/$ref}"
@@ -166,7 +168,8 @@ discard_temporaries() {
 }
 
 usage() {
-  echo "usage: peers-card [--dry-run] [--name <name>] --ref <6hex> <card-path>"
+  echo "usage: peers-card [--dry-run] [--name <name>] [--ref <6hex>] <card-path>"
+  echo "--ref is needed on Claude Code alone: the six characters that ListAgents shows for your own session"
 }
 
 parse_arguments() {
@@ -175,22 +178,22 @@ parse_arguments() {
       -h|--help) usage; exit 0 ;;
       --dry-run) DRY_RUN=1; shift ;;
       --name|--ref)
-        [ $# -ge 2 ] || fail "$1 needs a value"
+        [ $# -ge 2 ] || fail "$1 needs a value" "Give it one"
         if [ "$1" = --name ]; then
-          [ -n "$2" ] || fail "--name needs a value"
+          [ -n "$2" ] || fail "--name needs a value" "Give it one"
           NAME=$2
         else
           REF=$2
         fi
         shift 2 ;;
-      -*) fail "unknown option $1" ;;
+      -*) fail "unknown option $1" "Run peers-card --help for the options" ;;
       *)
-        [ -z "${CARD_PATH+set}" ] || fail "more than one card path"
+        [ -z "${CARD_PATH+set}" ] || fail "more than one card path" "Name your own card alone"
         CARD_PATH=$1
         shift ;;
     esac
   done
-  [ -n "${CARD_PATH+set}" ] || fail "card path is required"
+  [ -n "${CARD_PATH+set}" ] || fail "card path is required" "Name the file of your own card"
 }
 
 facts_stand() {
@@ -207,9 +210,9 @@ main() {
   parse_arguments "$@"
   card=$CARD_PATH
   require_card_file "$card"
-  require_ref
   facts=$("$FACTS_SCRIPT")
-  updates=$(fact_updates "$facts" "$REF" "$NAME")
+  [ "$(fact_of harness "$facts")" = claude-code ] && require_ref
+  updates=$(fact_updates "$facts" "${REF:-}" "$NAME")
   report_unrefreshed "$updates"
   report_unplaced "$updates" "$card"
   if facts_stand "$updates" "$card"; then
@@ -221,12 +224,12 @@ main() {
   trap 'exit 130' INT
   trap 'exit 143' TERM
   REFRESHED=$(mktemp)
-  apply_updates "$updates" "$card" > "$REFRESHED" || fail "could not rewrite $card; nothing changed"
+  apply_updates "$updates" "$card" > "$REFRESHED" || fail "could not rewrite $card; nothing changed" "Edit the card by hand"
   note_misread "$REFRESHED"
   print_changes "$card" "$REFRESHED"
   differs=$?
   if [ $differs = $DIFF_FOUND ] && [ $DRY_RUN = 0 ]; then
-    replace_card "$REFRESHED" "$card" || fail "could not replace $card"
+    replace_card "$REFRESHED" "$card" || fail "could not replace $card" "See that you may write in its folder"
   fi
   exit 0
 }

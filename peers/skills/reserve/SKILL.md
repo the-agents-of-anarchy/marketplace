@@ -6,7 +6,7 @@ description: >
 ---
 
 <take-the-terms>
-Take `stamp`, `member`, `root`, `member id`, `card`, `departed card`, `gone`, `exclusive resource`, and `resource board` as the skill `ontology` defines them; never take them in another sense.
+Take `stamp`, `member`, `root`, `member id`, `card`, `departed card`, `gone`, `exclusive resource`, and `resource board` as the skill `ontology` defines them.
 </take-the-terms>
 
 <check-before-reserving>
@@ -28,7 +28,5 @@ Write board lines for your own reservations; never write a line for another memb
 
 Remove your board line as you release its resource; never leave a released line standing.
 
-Keep another member's line standing while that member's card sits in `<root>/members/` or its resource tests in use; never remove one for that member's absence alone.
-
-Remove a board line whose member's card is departed and whose resource tests free, as any member, citing the departed card; never remove a line whose resource still tests in use.
+Remove a board line whose member's card is departed and whose resource tests free, as any member, citing the departed card; never remove another member's line while either is not so, however long that member is absent.
 </keep-the-board-true>

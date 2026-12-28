@@ -6,7 +6,7 @@ description: >
 ---
 
 <take-the-terms>
-Take `session`, `turn`, `skill`, `hook`, `subagent`, `stamp`, `checkout`, `main session`, `card`, `state`, `delivery`, `message`, `message body`, `type`, `[hazard]`, `[answer]`, `[notice]`, `peer`, `escalation`, and `priority level` as the skill `ontology` defines them; never take them in another sense.
+Take `session`, `turn`, `act`, `skill`, `hook`, `subagent`, `stamp`, `root`, `member`, `card`, `the person who decides on <matter>`, `main session`, `presence`, `state`, `delivery`, `message`, `message body`, `type`, `[hazard]`, `[answer]`, `[notice]`, `peer`, `escalation`, and `priority level` as the skill `ontology` defines them.
 </take-the-terms>
 
 <send-as-a-main-session>
@@ -20,7 +20,7 @@ Send to the peers a message concerns; never send to a peer it does not concern.
 
 Weigh a peer's time and effort above your own in each send; never weigh your own minute above a peer's.
 
-Send freely to a peer whose card carries no `state` — to learn, teach, ask, or aid — with no emergency and no proof of gain; never wait for either before sending.
+Send freely to a peer whose card shows you no `state` — to learn, teach, ask, or aid — with no emergency and no proof of gain; never wait for either before sending.
 
 Send a `[hazard]` to every session it endangers, joined or not, in any project, whatever its state; never narrow a hazard's receivers to save effort.
 
@@ -34,6 +34,10 @@ Send feedback that changes a peer's work, such as an answer that missed the need
 
 Give honest feedback, what is good for the peer rather than what is nice; never soften a finding into agreement.
 
+Count a message as leaving the machine unless the card of each receiver stands in your root's `members/`, and put nothing into it that a person's word keeps here; never read from presence where a member lives.
+
+Send any other content to a far member as to a near one; never wait for a person's word for it.
+
 Correct each failure of your own by a `[notice]` to every peer it reached; never leave one uncorrected.
 
 Escalate a message one level above its type's level when its matter outruns that level; never escalate to skip a wait.
@@ -42,9 +46,9 @@ Say the reason in each message you escalate; never leave it out.
 </pick-the-content>
 
 <write-the-message>
-Open each message with one line `[<type>] <one self-contained sentence>`; never open it another way.
+Open each message with one line `[<type>] <one self-contained sentence>`.
 
-Write the second line as `reply: none | by <time> | when convenient · sent <stamp>`; never write a second line of another shape.
+Write the second line as `reply: none | by <time> | when convenient · sent <stamp>`.
 
 Write `by <time>` when something sets that time, and name that thing in the message body; never write a guessed time.
 
@@ -52,11 +56,11 @@ Drop ` · sent <stamp>` when no clock read ran that turn and no hook stamps the 
 
 Keep the message body to facts and paths on one topic; never mix topics in one message body.
 
-Keep the message body to ten lines; never exceed ten lines.
+Keep the message body to ten lines; never exceed them but with a text its receiver can open nowhere.
 
-Put longer content in a file in your checkout; never paste it into the message body.
+Put longer content where the receiver can open it, a commit you both fetch included, and name that place; never paste the content into the message body.
 
-Name that file's path in the message body; never send the message body without it.
+Send the text itself where there is no such place, as long as the receiver needs it to act, and no longer; never send a receiver to read a path it cannot open.
 </write-the-message>
 
 <hand-it-on>

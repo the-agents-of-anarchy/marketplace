@@ -6,19 +6,15 @@ description: >
 ---
 
 <take-the-terms>
-Take `session`, `skill`, `member`, `protocol`, `card`, `[hazard]`, `[notice]`, `exclusive resource`, `stewardship`, `steward`, `open stewardship`, and `go-between` as the skill `ontology` defines them; never take them in another sense.
+Take `session`, `skill`, `member`, `society`, `protocol`, `card`, `[hazard]`, `[notice]`, `exclusive resource`, `stewardship`, `steward`, `open stewardship`, and `go-between` as the skill `ontology` defines them.
 </take-the-terms>
 
 <name-it-on-your-card>
-Name each stewardship you keep in your card's `stewards`; never keep one off the card.
+Take up or release a stewardship by an edit of your card's `stewards` and a `[notice]`; never do either silently.
 
-Take up a stewardship by card edit and `[notice]`; never take one up silently.
+Keep at most one stewardship as wide as a machine or the society.
 
-Release a stewardship by card edit and `[notice]`; never release one silently.
-
-Keep at most one machine-wide stewardship; never take up a second.
-
-Take up an open stewardship you can serve, by card edit and `[notice]`; never leave one open that you can serve.
+Take up an open stewardship you can serve; never leave it open.
 </name-it-on-your-card>
 
 <guard-the-canonical-copy>

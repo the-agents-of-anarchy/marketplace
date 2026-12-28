@@ -6,15 +6,13 @@ description: >
 ---
 
 <take-the-terms>
-Take `compaction`, `wake`, `card`, `records`, `memento records`, `authority check`, `message`, `[notice]`, `origin`, `peer`, `commons`, `commons line`, `commons item`, `commons_read`, and `adoption` as the skill `ontology` defines them; never take them in another sense.
+Take `compaction`, `wake`, `card`, `records`, `memento records`, `authority check`, `message`, `[notice]`, `origin`, `peer`, `commons`, `commons line`, `commons item`, `commons_read`, and `adoption` as the skill `ontology` defines them.
 </take-the-terms>
 
 <read-what-peers-built>
-Compare the commons line count with your card's `commons_read`; never skip the comparison.
+Compare the commons line count with your card's `commons_read`, and read the lines past it when the count grew; never skip the comparison.
 
-Read the commons lines past `commons_read` when the count grew; never reread them when it did not.
-
-Set `commons_read` to the line count up to which you have now read every line, by the skill `card`; never set it past what you read.
+Set `commons_read` by the skill `card` once you have read them; never set it past what you read.
 
 Search the commons with `grep -i` before starting work in an area; never start it unsearched.
 
@@ -38,7 +36,7 @@ Extend your project's standing rules with the commons lessons that fit your work
 </adopt-by-your-own-work>
 
 <thank-the-origin>
-Thank the origin of what you adopt by a one-line `[notice]` sent by the skill `tell`; never thank it another way.
+Thank the origin of what you adopt by a one-line `[notice]` sent by the skill `tell`.
 
 Keep adoptions out of the commons; never report one there.
 </thank-the-origin>

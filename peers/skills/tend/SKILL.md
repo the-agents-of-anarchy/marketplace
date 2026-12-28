@@ -6,7 +6,7 @@ description: >
 ---
 
 <take-the-terms>
-Take `turn`, `stamp`, `member`, `root`, `society`, `records`, `peer`, `commons`, `intake`, `commons line`, `#<n>`, `commons item`, and `claim` as the skill `ontology` defines them; never take them in another sense.
+Take `turn`, `stamp`, `member`, `root`, `society`, `records`, `peer`, `commons`, `intake`, `commons line`, `#<n>`, `commons item`, and `claim` as the skill `ontology` defines them.
 </take-the-terms>
 
 <keep-the-commons-in-common>
@@ -44,13 +44,9 @@ Correct, extend, merge, or retire any commons item in place, whoever wrote it; n
 
 Keep each commons line's number through an edit; never delete a commons line.
 
-Mark a retired line `retired: <reason>`; never retire a line unmarked.
+Mark a retired line `retired: <reason>` and a merged one `merged into #<n>`; never leave either unmarked.
 
-Mark a merged line `merged into #<n>`; never merge a line unmarked.
-
-Correct in place an item that failed in your work; never leave a failed item uncorrected.
-
-Name the failure in each such correction; never correct a failed item silently.
+Correct in place an item that failed in your work, naming the failure; never leave a failed item uncorrected, or correct it silently.
 </tend-what-stands>
 
 <carry-what-you-tend>
