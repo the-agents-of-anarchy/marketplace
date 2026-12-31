@@ -1,0 +1,99 @@
+"""Starts the copy of the member that this session is, and says where it is, how it stands, and what waits in it."""
+
+from __future__ import annotations
+
+import importlib.machinery
+import importlib.util
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+PROGRAM = Path(__file__).resolve().parent.parent / "bin" / "commons"
+CONFLICTS_NAMED = 3
+
+sys.dont_write_bytecode = True
+loader = importlib.machinery.SourceFileLoader("commons", str(PROGRAM))
+commons = importlib.util.module_from_spec(importlib.util.spec_from_loader("commons", loader))
+loader.exec_module(commons)
+
+
+def in_the_background(member: commons.Member, *words: str) -> None:
+    member.state.mkdir(parents=True, exist_ok=True, mode=0o700)
+    with open(member.state / "join.log", "a") as log:
+        subprocess.Popen([sys.executable, str(PROGRAM), "--as", member.id, *words], stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
+
+
+def unread(member: commons.Member) -> str | None:
+    intake = member.copy / "commons.md"
+    if not intake.is_file():
+        return None
+    lines = len(intake.read_text(errors="replace").splitlines())
+    root = os.environ.get("AGENTS_OF_ANARCHY_ROOT") or commons.xdg("XDG_DATA_HOME", "~/.local/share") / "agents-of-anarchy"
+    card = Path(root) / "members" / f"{member.id}.yaml"
+    found = re.search(r"^commons_read: *(\d+)", card.read_text(errors="replace"), re.M) if card.is_file() else None
+    if not found:
+        return f"commons.md has {lines} lines."
+    read = int(found[1])
+    if read > lines:
+        return f"commons.md has {lines} lines, fewer than your card's commons_read ({read}): read it from the top."
+    return f"commons.md has {lines - read} lines past your card's commons_read ({read})." if lines > read else None
+
+
+def conflicts(member: commons.Member) -> str | None:
+    names = sorted(
+        os.path.relpath(os.path.join(folder, name), member.copy)
+        for folder, _, files in os.walk(member.copy) for name in files if ".conflict-" in name
+    )
+    if not names:
+        return None
+    more = f" and {len(names) - CONFLICTS_NAMED} more" if len(names) > CONFLICTS_NAMED else ""
+    return f"Conflict files to settle, by commons:use: {', '.join(names[:CONFLICTS_NAMED])}{more}."
+
+
+def lines_for(cwd: Path):
+    named = os.environ.get("COMMONS_MEMBER")
+    fit = [commons.Member(named)] if named else commons.fitting(cwd)
+    if len(fit) > 1:
+        yield f"The society's shared folder has copies here for {', '.join(m.id for m in fit)}: run `commons up <member id>` for the one you are, then load commons:use."
+        return
+    if not fit or not fit[0].joined:
+        invited = os.environ.get("COMMONS_INVITATION") or os.environ.get("COMMONS_INVITATION_FILE")
+        if fit and invited:
+            in_the_background(fit[0], "join")
+            yield f"Joining the society's shared folder as {fit[0].id}, in the background; `commons up` says when it is there, {fit[0].state / 'join.log'} why it is not. Then load commons:use."
+        else:
+            yield "You have no copy of the society's shared folder yet: a member of the society gets one by the skill commons:join."
+        return
+    member = fit[0]
+    if commons.mylla_at():
+        try:
+            with member.alone():
+                member.start()
+            stands = member.stands()
+        except commons.Refusal as refusal:
+            stands = f"nothing travels: {refusal}"
+    else:
+        in_the_background(member, "up")
+        stands = "its daemon is being fetched and started"
+    yield f"Your copy of the society's shared folder, as {member.id}, is {member.copy}; {stands}. Load the skill commons:use before you read or write there."
+    yield from filter(None, (unread(member), conflicts(member)))
+
+
+def main() -> None:
+    try:
+        given = json.load(sys.stdin)
+    except ValueError:
+        given = {}
+    if "agent_id" in given:  # a subagent is no member
+        return
+    cwd = Path(given.get("cwd") or os.getcwd()).resolve()
+    if cwd.is_dir():
+        os.chdir(cwd)  # a join in the background notes this folder
+    for line in lines_for(cwd):
+        print(line)
+
+
+main()
