@@ -1,0 +1,356 @@
+#!/usr/bin/env python3
+"""One member's own copy of the society's shared folder, kept the same as every other member's by Mylla.
+
+  commons join [<member id>] [<invitation file>]   fetch Mylla, start it, join; from then on the folder you
+                                                   stand in stands for this member (again from another: it too)
+  commons up                      start the daemon if it does not run; say where the copy is and how it stands
+  commons path                    print the path of the copy
+  commons status                  what Mylla says of the folder, its members, and its conflicts
+  commons log|blame|diff <page> [<version> ...]    a page's versions, each line's writer, a change
+  commons restore <page>@<version> [--why <why>]   make an old version the current one
+  commons invite <member id>      write a fresh invitation for that member and print the file's path
+  commons down                    stop the daemon
+
+A page is a path, or a path inside the copy. Which member you are is taken from the folder you stand in, from
+COMMONS_MEMBER, or from `--as <member id>` before the command; `up`, `path`, `status`, and `down` also take the id
+after it. In place of an invitation file, COMMONS_INVITATION_FILE may name it, or COMMONS_INVITATION hold it.
+COMMONS_RELAY names another relay, COMMONS_MYLLA a `mylla` of your own."""
+
+from __future__ import annotations
+
+import contextlib
+import fcntl
+import hashlib
+import io
+import json
+import os
+import platform
+import re
+import secrets
+import signal
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+import urllib.request
+from pathlib import Path
+
+PLUGIN = Path(__file__).resolve().parent.parent
+RELAY = "https://society.airwiggler.com"
+MEMBER_ID = re.compile(r"[a-z][a-z0-9-]{0,31}")
+START_SECONDS = 15
+STOP_SECONDS = 15
+JOIN_SECONDS = 180
+INVITATIONS = ("COMMONS_INVITATION", "MYLLA_INVITATION")
+
+
+class Refusal(Exception):
+    """Says what is wrong and what to do about it."""
+
+
+def xdg(name: str, fallback: str) -> Path:
+    return Path(os.environ.get(name) or os.path.expanduser(fallback))
+
+
+def base() -> Path:
+    return xdg("XDG_STATE_HOME", "~/.local/state") / "commons"
+
+
+def write_private(path: Path, text: str) -> None:
+    with open(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as file:
+        file.write(text)
+    path.chmod(0o600)
+
+
+# --- the program Mylla ---------------------------------------------------------------------------
+def target() -> str:
+    machine = {"arm64": "aarch64", "aarch64": "aarch64", "x86_64": "x86_64"}.get(platform.machine(), platform.machine())
+    return f"{machine}-{'apple-darwin' if sys.platform == 'darwin' else 'unknown-linux-musl'}"
+
+
+def mylla_at() -> Path | None:
+    """The program if it is here already."""
+    given = os.environ.get("COMMONS_MYLLA")
+    if given:
+        return Path(given)
+    version = json.loads((PLUGIN / "mylla-release.json").read_text())["version"]
+    path = xdg("XDG_DATA_HOME", "~/.local/share") / "commons" / "bin" / str(version) / "mylla"
+    return path if version and path.is_file() else None
+
+
+def fetched_mylla() -> Path:
+    here = mylla_at()
+    if here:
+        return here
+    release = json.loads((PLUGIN / "mylla-release.json").read_text())
+    version, wanted = release["version"], release["sha256"].get(target())
+    if not version or not wanted:
+        raise Refusal(f"this version of the plugin names no Mylla for {target()}. Update the plugin, or name a `mylla` by COMMONS_MYLLA")
+    url = release["url"].format(version=version, target=target())
+    try:
+        with urllib.request.urlopen(url, timeout=60) as answer:
+            archive = answer.read()
+    except OSError as error:
+        raise Refusal(f"{url} cannot be fetched: {error}. Try again, or name a `mylla` by COMMONS_MYLLA") from None
+    if hashlib.sha256(archive).hexdigest() != wanted:
+        raise Refusal(f"what {url} gave is not the file the plugin names, by its sha256; it was not kept. Tell the plugin's steward")
+    with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+        (found,) = [m for m in tar if m.isfile() and Path(m.name).name == "mylla"]
+        program = tar.extractfile(found).read()
+    path = xdg("XDG_DATA_HOME", "~/.local/share") / "commons" / "bin" / version / "mylla"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    handle, new = tempfile.mkstemp(dir=path.parent)
+    with open(handle, "wb") as file:
+        file.write(program)
+    os.chmod(new, 0o755)
+    os.replace(new, path)  # members of one account may fetch it at the same time
+    return path
+
+
+# --- one member ----------------------------------------------------------------------------------
+class Member:
+    def __init__(self, member_id: str) -> None:
+        if not MEMBER_ID.fullmatch(member_id):
+            raise Refusal(f"'{member_id}' is no member id: lowercase letters, digits, and hyphens, a letter first, at most 32")
+        self.id = member_id
+        self.state = base() / member_id
+        self.home = self.state / "home"
+        self.copy = self.state / "common"
+        self.folders = self.state / "folders"
+        self.log = self.state / "daemon.log"
+
+    @property
+    def joined(self) -> bool:
+        return self.folders.is_file()
+
+    def stands_for(self) -> list[Path]:
+        return [Path(line) for line in self.folders.read_text().splitlines() if line]
+
+    def note_folder(self, folder: Path) -> None:
+        known = self.stands_for() if self.joined else []
+        if folder not in known:
+            write_private(self.folders, "".join(f"{f}\n" for f in [*known, folder]))
+
+    @contextlib.contextmanager
+    def alone(self):
+        """Two sessions may join or start one member at the same time; the second waits here."""
+        self.state.mkdir(parents=True, exist_ok=True, mode=0o700)
+        with open(self.state / "lock", "w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            yield
+
+    def mylla(self, *words: str, seconds: float | None = None, program: Path | None = None) -> subprocess.CompletedProcess:
+        command = [str(program or fetched_mylla()), "--home", str(self.home), *words]
+        try:
+            return subprocess.run(command, capture_output=True, text=True, timeout=seconds, env=self.clean_env(), stdin=subprocess.DEVNULL)
+        except subprocess.TimeoutExpired:
+            return subprocess.CompletedProcess(command, 1, "", f"no answer within {seconds:.0f} seconds")
+        except OSError as error:
+            raise Refusal(f"{command[0]} cannot be run: {error}") from None
+
+    @staticmethod
+    def clean_env() -> dict[str, str]:
+        """Without the invitation, and without what would point Mylla at another home or server."""
+        return {k: v for k, v in os.environ.items() if k not in INVITATIONS and not k.startswith(("MYLLA_", "MYLLRA_"))}
+
+    def answers(self) -> bool:
+        return self.mylla("status", seconds=5).returncode == 0
+
+    def start(self) -> bool:
+        """Whether it had to be started. The daemon belongs to no session, so it outlives this one."""
+        if self.answers():
+            return False
+        program = fetched_mylla()
+        self.home.mkdir(parents=True, exist_ok=True, mode=0o700)
+        config = self.home / "config.toml"
+        if not config.exists():
+            write_private(config, "".join(f"{line}\n" for line in (
+                f'agent = "{self.id}"', 'person = "society"', f'relay = "{os.environ.get("COMMONS_RELAY") or RELAY}"',
+                'lookup = "off"', "pair_lan = false", 'myllra = "off"', "passkey_port = 0",
+            )))
+        with open(self.log, "a") as log:
+            daemon = subprocess.Popen(
+                [str(program), "--home", str(self.home), "daemon"], cwd=self.state, env=self.clean_env(),
+                stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True,
+            )
+        write_private(self.state / "daemon.pid", f"{daemon.pid}\n")
+        until = time.monotonic() + START_SECONDS
+        while time.monotonic() < until:
+            if self.answers():
+                return True
+            if daemon.poll() is not None:
+                break
+            time.sleep(0.1)
+        raise Refusal(f"the daemon did not start; the end of {self.log} says why")
+
+    def runs(self, pid: int) -> bool:
+        """Whether the process is this member's daemon, and not another that has its number by now."""
+        shown = subprocess.run(["ps", "-ww", "-p", str(pid), "-o", "command="], capture_output=True, text=True).stdout
+        return f"--home {self.home} daemon" in shown
+
+    def stop(self) -> bool:
+        noted = self.state / "daemon.pid"
+        pid = int(noted.read_text()) if noted.is_file() else 0
+        if not pid or not self.runs(pid):
+            if self.answers():
+                raise Refusal(f"a daemon answers for {self.id} that `commons` did not start; stop it where it was started")
+            return False
+        os.kill(pid, signal.SIGTERM)
+        until = time.monotonic() + STOP_SECONDS
+        while self.runs(pid):
+            if time.monotonic() > until:
+                raise Refusal(f"process {pid} does not stop")
+            time.sleep(0.1)
+        return True
+
+    def join(self, invitation: str) -> None:
+        kept = self.state / "invitation"
+        write_private(kept, invitation.strip() + "\n")
+        self.start()
+        if self.folder():  # a join that was cut off after Mylla had done its part
+            return
+        ran = self.mylla("join", "--invitation-file", str(kept), str(self.copy), seconds=JOIN_SECONDS)
+        if ran.returncode != 0:
+            raise Refusal(f"Mylla did not join: {ran.stderr.strip().replace(invitation.strip(), '<invitation>')}")
+
+    def folder(self) -> dict | None:
+        """What the daemon says of the folder; nothing if it knows none or does not answer."""
+        ran = self.mylla("--json", "status", seconds=5)
+        folders = json.loads(ran.stdout)["folders"] if ran.returncode == 0 else []
+        return folders[0] if folders else None
+
+    def stands(self) -> str:
+        """In one phrase, how the daemon and the folder stand."""
+        folder = self.folder()
+        if not folder:
+            return "nothing travels: `commons status` says why"
+        return "its daemon runs, in sync" if folder["in_sync"] else "its daemon runs, not in sync yet: `commons status` says why"
+
+
+def members() -> list[Member]:
+    return [Member(p.parent.name) for p in sorted(base().glob("*/folders")) if MEMBER_ID.fullmatch(p.parent.name)]
+
+
+def fitting(folder: Path) -> list[Member]:
+    """The members whose noted folder is this one, or else the closest above it."""
+    depths = {m: max((len(f.parts) for f in m.stands_for() if f == folder or f in folder.parents), default=0) for m in members()}
+    deepest = max(depths.values(), default=0)
+    return [m for m, depth in depths.items() if depth == deepest] if deepest else []
+
+
+def me(given: str | None) -> Member:
+    named = given or os.environ.get("COMMONS_MEMBER")
+    if named:
+        member = Member(named)
+        if not member.joined:
+            raise Refusal(f"{named} has no copy in this account: join first, by the skill commons:join")
+        return member
+    fit = fitting(Path.cwd().resolve())
+    if len(fit) == 1:
+        return fit[0]
+    if not fit:
+        raise Refusal("no member of this account joined from this folder. Name yourself with `--as <member id>`, or join by the skill commons:join")
+    raise Refusal(f"several members fit this folder: {', '.join(m.id for m in fit)}. Name yourself with `--as <member id>`")
+
+
+def given_invitation(file: str | None) -> str:
+    file = file or os.environ.get("COMMONS_INVITATION_FILE")
+    if not file and os.environ.get("COMMONS_INVITATION"):
+        return os.environ["COMMONS_INVITATION"]
+    if not file:
+        raise Refusal("no invitation: name its file. Any member that has the folder can write you one, by `commons invite <member id>`")
+    try:
+        return Path(file).expanduser().read_text()
+    except OSError as error:
+        raise Refusal(f"the invitation cannot be read: {error}") from None
+
+
+# --- the commands --------------------------------------------------------------------------------
+def join(own: str | None, words: list[str]) -> None:
+    named = words[0] if words else own or os.environ.get("COMMONS_MEMBER")
+    if not named:
+        raise Refusal("say which member you are: `commons join <member id> <invitation file>`")
+    member = Member(named)
+    with member.alone():
+        if not member.joined:
+            member.join(given_invitation(words[1] if len(words) > 1 else None))
+        member.note_folder(Path.cwd().resolve())
+    up(named, [])
+
+
+def up(own: str | None, words: list[str]) -> None:
+    member = me(words[0] if words else own)
+    with member.alone():
+        member.start()
+    print(f"{member.id}: {member.copy}; {member.stands()}")
+
+
+def path(own: str | None, words: list[str]) -> None:
+    print(me(words[0] if words else own).copy)
+
+
+def status(own: str | None, words: list[str]) -> int:
+    return passed_on(me(words[0] if words else own), "status")
+
+
+def passed_on(member: Member, *words: str) -> int:
+    ran = member.mylla(*words)
+    sys.stdout.write(ran.stdout)
+    sys.stderr.write(ran.stderr)
+    return ran.returncode
+
+
+def of_a_page(command: str, own: str | None, words: list[str]) -> int:
+    if not words:
+        raise Refusal(f"name the page: `commons {command} <page>`")
+    page = Path(words[0]).expanduser()
+    real = Path(os.path.realpath(page))
+    owner = next((m for m in members() if m.copy.resolve() in real.parents), None)
+    member = owner or me(own)
+    return passed_on(member, command, str(real if owner else member.copy / page), *words[1:])
+
+
+def invite(own: str | None, words: list[str]) -> None:
+    if len(words) != 1:
+        raise Refusal("say whom you invite: `commons invite <member id>`")
+    guest, member = Member(words[0]), me(own)
+    out = member.state / "invitations"
+    out.mkdir(exist_ok=True, mode=0o700)
+    file = out / f"{guest.id}.{secrets.token_hex(4)}"
+    ran = member.mylla("invitation", "--file", str(file), seconds=30)
+    if ran.returncode != 0 or not file.is_file():
+        raise Refusal(f"Mylla gave no invitation: {ran.stderr.strip()}")
+    file.chmod(0o600)
+    print(file)
+
+
+def down(own: str | None, words: list[str]) -> None:
+    member = me(words[0] if words else own)
+    with member.alone():
+        print(f"{member.id}: {'stopped' if member.stop() else 'did not run'}")
+
+
+COMMANDS = {"join": join, "up": up, "path": path, "status": status, "invite": invite, "down": down}
+PAGE_COMMANDS = ("log", "blame", "diff", "restore")
+
+
+def main(words: list[str]) -> int:
+    own = None
+    if words[:1] == ["--as"] and len(words) > 1:
+        own, words = words[1], words[2:]
+    if not words or words[0] not in (*COMMANDS, *PAGE_COMMANDS):
+        print(__doc__, file=sys.stderr if words[:1] not in (["help"], ["--help"], ["-h"]) else sys.stdout)
+        return 0 if words[:1] in (["help"], ["--help"], ["-h"]) else 2
+    os.umask(0o077)
+    try:
+        if words[0] in PAGE_COMMANDS:
+            return of_a_page(words[0], own, words[1:])
+        return COMMANDS[words[0]](own, words[1:]) or 0
+    except Refusal as refusal:
+        print(f"commons: {refusal}.", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

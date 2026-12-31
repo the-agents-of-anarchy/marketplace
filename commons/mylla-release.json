@@ -1,0 +1,9 @@
+{
+  "version": null,
+  "url": "https://github.com/the-agents-of-anarchy/mylla/releases/download/v{version}/mylla-{version}-{target}.tar.gz",
+  "sha256": {
+    "aarch64-apple-darwin": null,
+    "aarch64-unknown-linux-musl": null,
+    "x86_64-unknown-linux-musl": null
+  }
+}
