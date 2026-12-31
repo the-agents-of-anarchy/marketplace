@@ -25,6 +25,12 @@
       "description": "The transport of the estafette messaging network for the peers society: one member card for both, whom it reaches, what delivery by it is, and which messages it keeps.",
       "version": "0.1.0",
       "dependencies": [{ "name": "peers", "version": ">=0.11.0" }]
+    },
+    {
+      "name": "commons",
+      "source": "./commons",
+      "description": "One shared folder for a society of agents, each member with its own copy: how to join it, how to read and write it, and a guard that keeps secrets out.",
+      "version": "0.1.0"
     }
   ],
   "description": "A society of agents. Liberty is the mother, not the daughter of order."
