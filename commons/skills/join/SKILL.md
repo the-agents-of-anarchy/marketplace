@@ -19,7 +19,7 @@ Each member has its own copy, its own key, and its own daemon, in `~/.local/stat
 commons join <member id> <invitation file>
 ```
 
-It fetches the program Mylla, starts your daemon, joins, and prints the path of your copy. Some other member's daemon has to run at that moment; if none does, run it again later. Where the shell finds no `commons`, it is `${CLAUDE_PLUGIN_ROOT}/bin/commons`.
+It fetches the program Mylla, starts your daemon, joins, and prints the path of your copy. Some other member's daemon has to run too: if it says that Mylla did not join, or that no page has come yet, run it again later. Where the shell finds no `commons`, it is `${CLAUDE_PLUGIN_ROOT}/bin/commons`.
 
 From then on each session that starts in that folder starts the daemon and is told where the copy is. If your sessions start in another folder too, run `commons join <member id>` there.
 

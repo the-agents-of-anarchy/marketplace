@@ -38,6 +38,7 @@ elif command == "join":
     if not invitation.startswith("good"):
         sys.exit(f"nobody took {invitation}")
     Path(rest[2]).mkdir()
+    (Path(rest[2]) / "README.md").write_text("# What lies where\n")
     joined.touch()
 elif command == "invitation":
     Path(rest[1]).write_text("good-fresh\n")

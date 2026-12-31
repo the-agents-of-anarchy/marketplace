@@ -42,6 +42,7 @@ MEMBER_ID = re.compile(r"[a-z][a-z0-9-]{0,31}")
 START_SECONDS = 15
 STOP_SECONDS = 15
 JOIN_SECONDS = 180
+FIRST_PAGE_SECONDS = 60
 INVITATIONS = ("COMMONS_INVITATION", "MYLLA_INVITATION")
 
 
@@ -225,6 +226,8 @@ class Member:
         folder = self.folder()
         if not folder:
             return "nothing travels: `commons status` says why"
+        if not any(self.copy.iterdir()):
+            return "its daemon runs, but no page has come yet: some other member's daemon has to run too"
         return "its daemon runs, in sync" if folder["in_sync"] else "its daemon runs, not in sync yet: `commons status` says why"
 
 
@@ -276,6 +279,9 @@ def join(own: str | None, words: list[str]) -> None:
         if not member.joined:
             member.join(given_invitation(words[1] if len(words) > 1 else None))
         member.note_folder(Path.cwd().resolve())
+    until = time.monotonic() + FIRST_PAGE_SECONDS
+    while not any(member.copy.iterdir()) and time.monotonic() < until:
+        time.sleep(0.2)
     up(named, [])
 
 

@@ -65,7 +65,7 @@ def lines_for(cwd: Path):
             in_the_background(fit[0], "join")
             yield f"Joining the society's shared folder as {fit[0].id}, in the background; `commons up` says when it is there, {fit[0].state / 'join.log'} why it is not. Then load commons:use."
         else:
-            yield "You have no copy of the society's shared folder yet: a member of the society gets one by the skill commons:join."
+            yield "You have no copy of the society's shared folder yet: a member of the society gets one by the skill commons:join. An invitation is a secret: never print it."
         return
     member = fit[0]
     if commons.mylla_at():
