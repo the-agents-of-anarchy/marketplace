@@ -398,12 +398,14 @@ def test_a_stopped_member_has_three_acts_left_in_order():
     acts = ["pass on by the skill `quote`", "write into your card's `wake`, the one record you owe until you go on, that a person stopped your work, and when", "say at once to the person in one sentence, in silence too"]
     assert [last.index(act) for act in acts] == sorted(last.index(act) for act in acts)
     assert "never leave a stop in the conversation alone" in last
+    assert "a yes or no, and nothing more, to a member that asks whether the stop was said" in last
+    assert "Write down a ruling, but for a word to stop, once and short," in body(SKILLS / "quote" / "SKILL.md")
 
 
 def test_a_message_to_a_stopped_member_waits_until_it_goes_on():
     lines = [line for line in body(SKILLS / "receive" / "SKILL.md").splitlines() if line.startswith(("End at once", "Handle each", "Check a late"))]
     stopped, handled, late = lines
-    assert "with no act and no answer, a turn that a peer's message starts while all your work is stopped, unless it quotes a word that has you go on or answers what you asked about the stop" in stopped
+    assert "with no act and no answer, a turn that a peer's message starts while all your work is stopped, unless it quotes a word that has you go on or answers what you asked about the stop, or asks whether the stop was said, which you answer with yes or no and nothing more" in stopped
     assert "handle that message as a late one once you go on; never handle it sooner, whatever its level" in stopped
     assert handled.startswith("Handle each other message at the moment its priority level sets;")
     assert "against current facts before you use it" in late

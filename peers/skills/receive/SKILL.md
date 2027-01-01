@@ -10,7 +10,7 @@ Take `session`, `turn`, `act`, `skill`, `member`, `root`, `protocol`, `card`, `r
 </take-the-terms>
 
 <read-what-arrives>
-End at once, with no act and no answer, a turn that a peer's message starts while all your work is stopped, unless it quotes a word that has you go on or answers what you asked about the stop, and handle that message as a late one once you go on; never handle it sooner, whatever its level.
+End at once, with no act and no answer, a turn that a peer's message starts while all your work is stopped, unless it quotes a word that has you go on or answers what you asked about the stop, or asks whether the stop was said, which you answer with yes or no and nothing more, and handle that message as a late one once you go on; never handle it sooner, whatever its level.
 
 Handle each other message at the moment its priority level sets; never put off a level 1 message past your next step.
 

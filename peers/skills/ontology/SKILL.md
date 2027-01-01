@@ -90,7 +90,7 @@ Stop at once at such a word of the user, whoever that is, of one person who deci
 
 Stop one thing alone, a command or a task, where that word names it, and all your work, every agent and command you have running with it, and your wakes, where it names nothing or is unclear; never take an unclear word for the narrower.
 
-Do three things alone once all your work is stopped, beside the question below: pass on by the skill `quote` a word that stops more members than you, to each it names; write into your card's `wake`, the one record you owe until you go on, that a person stopped your work, and when; and, where that word was unclear, say at once to the person in one sentence, in silence too, that you took it for a stop; never leave a stop in the conversation alone, which a compaction can lose.
+Do three things alone once all your work is stopped, beside the question below and a yes or no, and nothing more, to a member that asks whether the stop was said: pass on by the skill `quote` a word that stops more members than you, to each it names; write into your card's `wake`, the one record you owe until you go on, that a person stopped your work, and when; and, where that word was unclear, say at once to the person in one sentence, in silence too, that you took it for a stop; never leave a stop in the conversation alone, which a compaction can lose.
 
 Ask the member that heard a quoted stop, as your one act then, whether it was said, and go on where it answers that it was not; never open its conversation for it.
 

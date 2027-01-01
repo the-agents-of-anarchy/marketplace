@@ -28,7 +28,7 @@ Do, on a ruling you heard yourself, what cannot be undone for the members it con
 </weigh-a-ruling-you-receive>
 
 <write-down-the-ruling>
-Write down a ruling once and short, in the records of the member that heard it, and in yours what you do by it from now on, quoting it where it is the ground of a rule; never keep copies of a person's words as proof.
+Write down a ruling, but for a word to stop, once and short, in the records of the member that heard it, and in yours what you do by it from now on, quoting it where it is the ground of a rule; never keep copies of a person's words as proof.
 </write-down-the-ruling>
 
 <pass-on-the-ruling>
