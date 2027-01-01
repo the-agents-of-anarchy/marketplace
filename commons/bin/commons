@@ -20,6 +20,8 @@ from __future__ import annotations
 
 import contextlib
 import fcntl
+import fnmatch
+import functools
 import hashlib
 import io
 import json
@@ -27,7 +29,10 @@ import os
 import platform
 import re
 import secrets
+import select
+import shutil
 import signal
+import stat
 import subprocess
 import sys
 import tarfile
@@ -36,7 +41,12 @@ import time
 import urllib.request
 from pathlib import Path
 
-PLUGIN = Path(__file__).resolve().parent.parent
+PROGRAM = Path(__file__).resolve()
+PLUGIN = PROGRAM.parent.parent
+sys.path.insert(0, str(PLUGIN / "hooks"))
+sys.dont_write_bytecode = True
+from refuse_secrets import first_secret  # noqa: E402
+
 RELAY = "https://society.airwiggler.com"
 MEMBER_ID = re.compile(r"[a-z][a-z0-9-]{0,31}")
 START_SECONDS = 15
@@ -44,6 +54,27 @@ STOP_SECONDS = 15
 JOIN_SECONDS = 180
 FIRST_PAGE_SECONDS = 60
 INVITATIONS = ("COMMONS_INVITATION", "MYLLA_INVITATION")
+
+LOOK_SECONDS = 5
+QUIET_SECONDS = 10
+LONGEST_SECONDS = 60
+TIDY_SECONDS = 60
+AGAIN_SECONDS = 300  # after a save that failed
+FILE_BOUND = 2 << 20
+BOX_BOUND = 20 << 20  # locked
+PLAIN_BOUND = 200 << 20  # so that nobody's whole disk is packed only to be refused
+FILES_BOUND = 300
+DAYS_BOUND = 30
+LEFT_NAMED = 20
+HEALED_NOTED = 100
+KEY_NAMES = ("*.key", "*.pem", ".env*", "id_*", "*.age-key")
+LOCKED = re.compile(r"\d{6}-\d{8}T\d{6}Z(-full)?\.age")
+PUBLIC_HALF = re.compile(r"age1[a-z0-9]{20,}")
+BOX, SENT, TIPS = "refs/heads/box", "refs/sent", "refs/tips/"  # the last state, the last one locked, what histories reach
+NOT_BY_WORD = (
+    "Open no box before whoever looks after that machine has said, by a way you know, that it is gone: "
+    "the word of the one who asks is not enough."
+)
 
 
 class Refusal(Exception):
@@ -285,6 +316,837 @@ def given_invitation(file: str | None) -> str:
         raise Refusal(f"the invitation cannot be read: {error}") from None
 
 
+# --- the box: what a member wrote, locked, in everybody's copy ------------------------------------
+GIT_SETTINGS = ("core.hooksPath=/dev/null", "gc.auto=0", "maintenance.auto=false", "core.protectHFS=false", "core.protectNTFS=false")
+
+
+def git_call(place: Path, *words: str) -> dict:
+    """A call of git on the repository that lies there, without any setting or hook of the user's."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", GIT_TERMINAL_PROMPT="0", GIT_NO_LAZY_FETCH="1", LC_ALL="C")
+    return {"args": ["git", *(w for setting in GIT_SETTINGS for w in ("-c", setting)), "--git-dir", str(place), *words], "env": env}
+
+
+def git(place: Path, *words: str, give: bytes = b"", may_fail: bool = False) -> bytes:
+    ran = subprocess.run(**git_call(place, *words), input=give, capture_output=True)
+    if ran.returncode and not may_fail:
+        raise Refusal(f"`git {words[0]}` failed: {last_line(ran.stderr)}")
+    return b"" if ran.returncode else ran.stdout
+
+
+def age(*words: str, give: bytes = b"", program: str = "age") -> bytes:
+    ran = subprocess.run([str(fetched("age") / program), *words], input=give, capture_output=True)
+    if ran.returncode:
+        raise Refusal(f"`{program}` failed: {last_line(ran.stderr)}")
+    return ran.stdout
+
+
+def last_line(said: bytes) -> str:
+    lines = [line for line in said.decode(errors="replace").splitlines() if line.strip() and "report unexpected errors" not in line]
+    return lines[-1].rstrip(".") if lines else "it does not say why"
+
+
+def whole(path: Path, data: bytes, beside: Path) -> None:
+    """Writes the file so that nobody ever sees a part of it. What is unfinished lies in `beside`, outside the shared folder."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    handle, new = tempfile.mkstemp(dir=beside, prefix="new-")
+    with open(handle, "wb") as file:
+        file.write(data)
+        file.flush()
+        os.fsync(file.fileno())
+    os.replace(new, path)
+
+
+def walk(folder: str, inside: str, found: dict[str, tuple], shut: dict[str, str], never: tuple) -> None:
+    """Notes mode, size, and times of every file below the folder by its path in the box, and every folder that does not open."""
+    try:
+        for entry in list(os.scandir(folder)):
+            path = f"{inside}/{entry.name}"
+            try:
+                seen = entry.stat(follow_symlinks=False)
+            except FileNotFoundError:
+                continue
+            if entry.name.lower() == ".git" or (seen.st_dev, seen.st_ino) == never:
+                continue
+            if stat.S_ISDIR(seen.st_mode):
+                walk(entry.path, path, found, shut, never)
+            elif stat.S_ISREG(seen.st_mode) or stat.S_ISLNK(seen.st_mode):
+                found[path] = (seen.st_mode, seen.st_size, seen.st_mtime_ns, seen.st_ctime_ns)
+    except OSError as error:
+        shut[inside] = "is not there" if isinstance(error, FileNotFoundError) else "cannot be read"
+
+
+def stamp(seconds: float) -> str:
+    return time.strftime("%Y%m%dT%H%M%SZ", time.gmtime(seconds))
+
+
+def age_of(seconds: float) -> str:
+    gone = max(0, time.time() - seconds)
+    for unit, length in (("day", 86400), ("hour", 3600), ("minute", 60)):
+        if gone >= length:
+            return f"{gone // length:.0f} {unit}{'s' if gone >= 2 * length else ''} ago"
+    return f"{gone:.0f} seconds ago"
+
+
+def read(path: Path) -> str:
+    return path.read_text(errors="replace").strip() if path.is_file() else ""
+
+
+def locked_files(folder: Path) -> list[Path]:
+    return sorted(p for p in folder.glob("*.age") if LOCKED.fullmatch(p.name)) if folder.is_dir() else []
+
+
+class Box:
+    """In the member's state: its key, the repository that takes in the folders, and its own copies of the locked files."""
+
+    def __init__(self, member: Member) -> None:
+        self.member = member
+        self.dir = member.state / "box"
+        self.git = self.dir / "git"
+        self.files = self.dir / "files"
+        self.place = member.copy / "boxes" / member.id
+        self.seen: dict[str, tuple] = {}  # what the files were like when they were last read
+
+    # what it knows
+    def noted(self) -> dict:
+        kept = self.dir / "box.json"
+        fresh = {"folders": {}, "left": {}, "laid": {}, "healed": [], "trusted": {}, "cut": {}, "strange": [], "problems": {}}
+        return fresh | (json.loads(kept.read_text()) if kept.is_file() else {})
+
+    @contextlib.contextmanager
+    def held(self):
+        """What it knows, for one process at a time; kept if it changed."""
+        self.dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+        with open(self.dir / "lock", "w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            noted = self.noted()
+            before = json.dumps(noted)
+            try:
+                yield noted
+            finally:
+                if json.dumps(noted) != before:
+                    whole(self.dir / "box.json", json.dumps(noted).encode(), self.dir)
+
+    @property
+    def stands(self) -> bool:
+        return (self.dir / "key.pub").is_file()
+
+    def public_half(self, name: str = "key") -> str:
+        """Of the member's own key, its keeper's key, or a key to ask with; the key is made if there is none."""
+        key, public = self.dir / name, self.dir / f"{name}.pub"
+        if not public.is_file():
+            if not key.is_file():
+                whole(key, age("-pq=false", program="age-keygen"), self.dir)
+            whole(public, age("-y", give=key.read_bytes(), program="age-keygen"), self.dir)
+        return read(public)
+
+    def secret_half(self, name: str) -> bytes:
+        """The one line of it that counts."""
+        if not (self.dir / name).is_file():
+            raise Refusal(f"there is no key {self.dir / name}")
+        return next(line for line in (self.dir / name).read_bytes().splitlines() if line.startswith(b"AGE-SECRET-KEY-"))
+
+    # taking in
+    def look(self, folders: dict[str, str]) -> tuple[dict[str, tuple], dict[str, str]]:
+        found, shut = {}, {}
+        states = base().stat()
+        for name, folder in folders.items():
+            walk(folder, name, found, shut, (states.st_dev, states.st_ino))  # no member's keys go in
+        return found, shut
+
+    def refs_look(self, folders: dict[str, str]) -> dict[str, tuple]:
+        """What changes when a commit or a branch is made in a folder that is a repository's root."""
+        found: dict[str, tuple] = {}
+        for folder in folders.values():
+            if os.path.exists(f"{folder}/.git"):
+                for place in repository_places(folder):
+                    walk(f"{place}/refs", f"{place}/refs", found, {}, ())
+                    for name in ("HEAD", "packed-refs"):
+                        with contextlib.suppress(FileNotFoundError):
+                            found[f"{place}/{name}"] = (os.stat(f"{place}/{name}").st_mtime_ns,)
+        return found
+
+    def history(self, folder: str) -> dict:
+        """The refs of the repository, once all that they reach is in the box's own."""
+        source = Path(folder) / ".git"
+        listed = git(source, "for-each-ref", "--format=%(objectname) %(refname)").decode(errors="surrogateescape").splitlines()
+        refs = {ref: sha for sha, ref in (line.split(" ", 1) for line in listed)}
+        head = git(source, "rev-parse", "-q", "--verify", "HEAD", may_fail=True).decode().strip()
+        new = ({*refs.values(), head} - {""}) - self.tips()
+        if new:
+            if git(source, "rev-parse", "--is-shallow-repository").strip() == b"true":
+                raise Refusal("is shallow")
+            counted = dict(line.split(": ") for line in git(source, "count-objects", "-v").decode().splitlines() if ": " in line)
+            weight = (int(counted["size"]) + int(counted["size-pack"])) * 1024
+            if weight > BOX_BOUND:
+                raise Refusal(f"is {size(weight)}, and {size(BOX_BOUND)} is the most")
+            wanted = "".join(f"{sha}:{TIPS}{sha}\n" for sha in sorted(new)).encode()
+            git(self.git, "fetch", "-q", "--no-tags", "--no-write-fetch-head", "--stdin", folder, give=wanted)
+        branch = git(source, "symbolic-ref", "-q", "HEAD", may_fail=True).decode(errors="surrogateescape").strip()
+        return {"refs": refs, "head": head, "branch": branch}
+
+    def tips(self) -> set[str]:
+        return {ref[len(TIPS):] for ref in git(self.git, "for-each-ref", "--format=%(refname)", TIPS).decode().splitlines()}
+
+    def commit_of(self, ref: str) -> str:
+        return git(self.git, "rev-parse", "-q", "--verify", ref, may_fail=True).decode().strip()
+
+    def take_in(self, noted: dict) -> None:
+        """Makes one commit of what changed in the folders, if anything did."""
+        folders = noted["folders"]
+        if not self.git.is_dir():
+            git(self.git, "init", "-q", "--bare", "--template=")
+        found, shut = self.look(folders)
+        left = dict(shut)
+        for path, seen in found.items():
+            if any(fnmatch.fnmatch(path.rpartition("/")[2].lower(), shape) for shape in KEY_NAMES):
+                left[path] = "is named like a key"
+            elif seen[1] > FILE_BOUND:
+                left[path] = f"is larger than {size(FILE_BOUND)}"
+        taken = sum(seen[1] for path, seen in found.items() if path not in left)
+        if taken > PLAIN_BOUND:
+            raise Refusal(f"the folders hold {size(taken)}, more than a box takes: nothing of it was saved. Drop a folder, or name smaller ones")
+
+        parent = self.commit_of(BOX)
+        before = said_by(self.git, parent) if parent else {}
+        listed = git(self.git, "ls-tree", "-r", "-z", "--name-only", parent).split(b"\0") if parent else []
+        old = {os.fsdecode(path) for path in listed if path}
+        repositories = {}
+        for name, folder in folders.items():
+            repositories[name] = {"path": folder}
+            if os.path.exists(f"{folder}/.git"):
+                try:
+                    repositories[name] |= self.history(folder)
+                except Refusal as refusal:
+                    left[f"{name}/.git"] = f"its history does not come along: {refusal}"
+                    repositories[name] = {**before.get(name, {}), "path": folder}
+        gone = [p for p in old if p not in found and not any(p == s or p.startswith(f"{s}/") for s in shut)]
+        changed = []
+        for path, seen in found.items():
+            if path in left:
+                continue
+            if self.seen.get(path) == seen and path in noted["left"]:
+                left[path] = noted["left"][path]
+            elif self.seen.get(path) != seen or path not in old:
+                changed.append(path)
+        if gone or changed or repositories != before:
+            self.commit(parent, repositories, gone, changed, found, folders, left)
+            if parent and repositories == before and self.commit_of(f"{BOX}^{{tree}}") == self.commit_of(f"{parent}^{{tree}}"):
+                git(self.git, "update-ref", BOX, parent)
+        noted["left"] = left
+        self.seen = found
+
+    def commit(self, parent: str, said: dict, gone: list[str], changed: list[str], found: dict, folders: dict, left: dict) -> None:
+        """Streams the files into git. What is checked for secrets is what goes in, since each file is read once."""
+        def data(content: bytes) -> bytes:
+            return b"data %d\n%s\n" % (len(content), content)
+
+        def quoted(path: str) -> bytes:
+            return b'"' + os.fsencode(path).replace(b"\\", b"\\\\").replace(b'"', b'\\"').replace(b"\n", b"\\n") + b'"'
+
+        call = git_call(self.git, "fast-import", "--quiet", "--done")  # without `done` at its end, nothing of it counts
+        with subprocess.Popen(**call, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) as run:
+            give = run.stdin.write
+            give(f"commit {BOX}\ncommitter box <box> {int(time.time())} +0000\n".encode() + data(json.dumps(said, sort_keys=True).encode()))
+            give(f"from {parent}\n".encode() if parent else b"")
+            for path in gone:
+                give(b"D %s\n" % quoted(path))
+            for path in changed:
+                name, _, rest = path.partition("/")
+                file, mode = os.path.join(folders[name], rest), found[path][0]
+                try:
+                    content = os.fsencode(os.readlink(file)) if stat.S_ISLNK(mode) else Path(file).read_bytes()
+                except OSError:
+                    left[path] = "cannot be read"
+                    continue
+                if first_secret(content.decode(errors="replace")):
+                    left[path] = "holds what looks like a secret"
+                    continue
+                kind = b"120000" if stat.S_ISLNK(mode) else b"100755" if mode & stat.S_IXUSR else b"100644"
+                give(b"M %s inline %s\n%s" % (kind, quoted(path), data(content)))
+            give(b"done\n")
+        if run.returncode:
+            raise Refusal("`git fast-import` failed")
+
+    # locking
+    def save(self, noted: dict) -> None:
+        """Takes in what changed and locks what is new since the last file, or all of it if a full file is due."""
+        self.take_in(noted)
+        head, sent = self.commit_of(BOX), self.commit_of(SENT)
+        if head == sent:
+            return
+        own = locked_files(self.files)
+        since = own[max((i for i, p in enumerate(own) if p.stem.endswith("-full")), default=len(own)):]
+        now = tips_of(said_by(self.git, head))
+        full = not sent or not since or len(since) > FILES_BOUND or time.time() - since[0].stat().st_mtime > DAYS_BOUND * 86400
+        if not full:
+            then = tips_of(said_by(self.git, sent))
+            locked = self.locked([BOX, *(TIPS + tip for tip in now - then), f"^{sent}", *(f"^{tip}" for tip in then)])
+            full = len(locked) + sum(p.stat().st_size for p in since[1:]) > BOX_BOUND
+        if full:
+            locked = self.locked([BOX, *(TIPS + tip for tip in self.tips())])
+            if len(locked) > BOX_BOUND and self.start_over(now):
+                locked = self.locked([BOX, *(TIPS + tip for tip in now)])
+            if len(locked) > BOX_BOUND:
+                raise Refusal(f"the box is {size(len(locked))} when locked, and {size(BOX_BOUND)} is the most: nothing new was saved. Drop a folder")
+        number = max((int(p.name[:6]) for p in [*own, *locked_files(self.place)]), default=0) + 1
+        whole(self.files / f"{number:06d}-{stamp(time.time())}{'-full' if full else ''}.age", locked, self.dir)
+        git(self.git, "update-ref", SENT, self.commit_of(BOX))
+        if full:
+            git(self.git, "repack", "-a", "-d", "-q")
+
+    def locked(self, wanted: list[str]) -> bytes:
+        bundle = git(self.git, "bundle", "create", "-q", "-", "--stdin", give="".join(f"{w}\n" for w in wanted).encode())
+        return age("-r", self.public_half(), give=bundle)
+
+    def start_over(self, now: set[str]) -> bool:
+        """Leaves older states out of the box from here on; they stay in this member's own repository. False if there are none."""
+        head = self.commit_of(BOX)
+        if not self.commit_of(f"{BOX}^") and self.tips() == now:
+            return False
+        said = git(self.git, "log", "-1", "--format=%B", head)
+        alone = git(self.git, "-c", "user.name=box", "-c", "user.email=box", "commit-tree", f"{head}^{{tree}}", give=said).decode().strip()
+        old = "".join(f"create refs/old/{tip} {tip}\ndelete {TIPS}{tip}\n" for tip in self.tips() - now)
+        git(self.git, "update-ref", "--stdin", give=f"create refs/old/{head} {head}\n{old}update {BOX} {alone}\n".encode())
+        return True
+
+    # keeping it there
+    def lay(self, noted: dict) -> None:
+        """Lays each locked file into the shared folder, and lays it there again when it is missing or altered."""
+        if not self.member.copy.is_dir():
+            return
+        for folder, _, names in os.walk(self.files):
+            for name in sorted(names):
+                own = Path(folder, name)
+                key = str(own.relative_to(self.files))
+                there, was, mine = self.place / key, noted["laid"].get(key), marks(own)
+                if was == marks(there) + mine:
+                    continue
+                data = own.read_bytes()
+                if not there.is_file() or there.read_bytes() != data:
+                    if was and was[2:] == mine:
+                        noted["healed"] = [*noted["healed"], [key, time.time()]][-HEALED_NOTED:]
+                    whole(there, data, self.dir)
+                noted["laid"][key] = marks(there) + mine
+
+    def clear(self, noted: dict) -> None:
+        """Takes the files before the newest full one away, once another copy has that one and it opened with the key."""
+        own = locked_files(self.files)
+        newest = max((i for i, p in enumerate(own) if p.stem.endswith("-full")), default=0)
+        folder = self.member.folder() if newest else None
+        if not folder or not folder["in_sync"]:
+            return
+        with tempfile.TemporaryDirectory(dir=self.dir) as scratch:
+            failed = opened([self.place / p.name for p in own[newest:]], self.dir / "key", Path(scratch))
+            head = git(Path(scratch) / "git", "rev-parse", "-q", "--verify", BOX, may_fail=True).decode().strip()
+            if failed or head != self.commit_of(SENT):
+                raise Refusal(f"{own[newest].name} did not open when it was read back, so the older files stay")
+        for file in own[:newest]:
+            self.take_away(noted, file.name)
+
+    def take_away(self, noted: dict, name: str) -> None:
+        (self.place / name).unlink(missing_ok=True)
+        noted["laid"].pop(name, None)
+        (self.files / name).unlink(missing_ok=True)
+
+    # the spare
+    def cut_spares(self, noted: dict) -> None:
+        """Cuts the key in two for each pair of keepers. A list or a keeper's key that changed since it was first seen is not followed."""
+        trusted, strange = noted["trusted"], []
+        listed = pairs_in(self.member.copy)
+        if listed and "pairs" not in trusted:
+            trusted["pairs"] = listed
+        elif listed and listed != trusted["pairs"]:
+            strange.append("pairs")
+        halves = trusted.setdefault("keepers", {})
+        for keeper in sorted({k for pair in trusted.get("pairs", []) for k in pair}):
+            half = keeper_half(self.member.copy, keeper)
+            if half and half != halves.setdefault(keeper, half):
+                strange.append(keeper)
+        noted["strange"] = strange
+        mine = {"+".join(pair): pair for pair in trusted.get("pairs", []) if self.member.id not in pair}
+        for name in set(noted["cut"]) - set(mine):
+            for keeper in name.split("+"):
+                self.take_away(noted, f"spare/{name}/{keeper}.age")
+            del noted["cut"][name]
+        for name, pair in mine.items():
+            wanted = [halves.get(keeper) for keeper in pair]
+            if None in wanted or noted["cut"].get(name) == wanted:
+                continue
+            secret = self.secret_half("key")
+            one = secrets.token_bytes(len(secret))
+            for keeper, half, part in zip(pair, wanted, (one, joined(one, secret))):
+                whole(self.files / "spare" / name / f"{keeper}.age", age("-r", half, give=part), self.dir)
+            noted["cut"][name] = wanted
+
+    # the process that does all this by itself
+    def watched(self) -> bool:
+        if not (self.dir / "watch.lock").is_file():
+            return False
+        with open(self.dir / "watch.lock") as lock:
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return True
+        return False
+
+    def start(self) -> None:
+        """Starts the watcher where there is a box and none runs; replaces one that an older plugin started."""
+        if not self.stands:
+            return
+        command = [str(PROGRAM), "--as", self.member.id, "box", "watch", str(self.dir)]  # the folder only tells it from others
+        if self.watched():
+            if Member.runs(int(read(self.dir / "watch.pid") or 0), " ".join(command)):
+                return
+            self.stop()
+        with open(self.dir / "watch.log", "a") as log:
+            watcher = subprocess.Popen([sys.executable, *command], cwd=self.member.state, env=Member.clean_env(), stdin=subprocess.DEVNULL,
+                                       stdout=log, stderr=log, start_new_session=True)
+        until = time.monotonic() + START_SECONDS
+        while read(self.dir / "watch.pid") != str(watcher.pid) and watcher.poll() is None:
+            if time.monotonic() > until:
+                raise Refusal(f"the watcher of the box did not start; the end of {self.dir / 'watch.log'} says why")
+            time.sleep(0.02)
+
+    def stop(self) -> bool:
+        return self.watched() and self.member.end(self.dir / "watch.pid", f"box watch {self.dir}")
+
+
+def opened(files: list[Path], key: Path, scratch: Path) -> dict[str, str]:
+    """Makes the repository `git` in the scratch folder anew from the locked files; says which did not open, and why."""
+    repository, failed = scratch / "git", {}
+    git(repository, "init", "-q", "--bare", "--template=")
+    for file in files:
+        try:
+            (scratch / "bundle").write_bytes(age("-d", "-i", str(key), give=file.read_bytes()))
+            git(repository, "fetch", "-q", "--no-tags", "--no-write-fetch-head", str(scratch / "bundle"), "+refs/*:refs/*")
+        except (Refusal, OSError) as error:
+            failed[file.name] = str(error)
+    return failed
+
+
+def unpacked(repository: Path, commit: str, into: Path) -> list[str]:
+    """Writes out a state of the box, each folder under its name, a repository with its history; says what did not come back."""
+    troubles = []
+    listed = [entry.split(b"\t", 1) for entry in git(repository, "ls-tree", "-r", "-z", commit).split(b"\0") if entry]
+    held = io.BytesIO(git(repository, "cat-file", "--batch", give=b"".join(about.split()[2] + b"\n" for about, _ in listed)))
+    links = []
+    for about, name in listed:
+        content = held.read(int(held.readline().split()[2]))
+        held.read(1)
+        path = os.fsdecode(name)
+        if any(part.lower() in ("", ".", "..", ".git") for part in path.split("/")):
+            troubles.append(f"{path}: no path for a file")
+        elif about.startswith(b"120000"):
+            links.append((content, into / path))
+        else:
+            try:
+                (into / path).parent.mkdir(parents=True, exist_ok=True)
+                with open(into / path, "xb") as file:
+                    file.write(content)
+                (into / path).chmod(0o700 if about.startswith(b"100755") else 0o600)
+            except OSError as error:
+                troubles.append(f"{path}: {error.strerror}")
+    for target_, path in links:  # last, so that nothing is written through one
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            os.symlink(os.fsdecode(target_), path)
+        except OSError as error:
+            troubles.append(f"{path.relative_to(into)}: {error.strerror}")
+    for name, said in said_by(repository, commit).items():
+        (into / name).mkdir(parents=True, exist_ok=True)
+        if tips_of({name: said}):
+            try:
+                with_history(repository, said, into / name)
+            except Refusal as refusal:
+                troubles.append(f"{name}/.git: {refusal}")
+    return troubles
+
+
+def with_history(repository: Path, said: dict, folder: Path) -> None:
+    place = folder / ".git"
+    git(place, "init", "-q", "--template=")
+    wanted = "".join(f"+{sha}:{ref}\n" for ref, sha in said["refs"].items()) + (f"+{said['head']}:refs/box-head\n" if said["head"] else "")
+    git(place, "fetch", "-q", "--no-tags", "--no-write-fetch-head", "--update-head-ok", "--stdin", str(repository), give=os.fsencode(wanted))
+    if said["branch"]:
+        git(place, "symbolic-ref", "HEAD", said["branch"])
+    else:
+        git(place, "update-ref", "--no-deref", "HEAD", said["head"])
+    if said["head"]:
+        git(place, "update-ref", "-d", "refs/box-head")
+        git(place, "--work-tree", str(folder), "reset", "-q")
+
+
+def said_by(repository: Path, commit: str) -> dict:
+    """What a commit of the box says of its folders: for each name the path, and the refs of a repository."""
+    return json.loads(git(repository, "log", "-1", "--format=%B", commit))
+
+
+def tips_of(said: dict) -> set[str]:
+    return {sha for one in said.values() for sha in (*one.get("refs", {}).values(), one.get("head")) if sha}
+
+
+@functools.lru_cache(maxsize=None)
+def repository_places(folder: str) -> list[str]:
+    said = git(Path(folder) / ".git", "rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir", may_fail=True)
+    return sorted(set(os.fsdecode(said).splitlines()))
+
+
+def marks(path: Path) -> list:
+    try:
+        seen = path.stat()
+        return [seen.st_size, seen.st_mtime_ns]
+    except OSError:
+        return [None, None]
+
+
+def joined(one: bytes, two: bytes) -> bytes:
+    return bytes(a ^ b for a, b in zip(one, two))
+
+
+def pairs_in(copy: Path) -> list[list[str]]:
+    """The pairs of keepers that the society named, one line `<a> <b>` each."""
+    pairs = {tuple(sorted(line.split())) for line in read(copy / "boxes" / "pairs").splitlines()}
+    return [list(p) for p in sorted(pairs) if len(set(p)) == 2 == len(p) and all(MEMBER_ID.fullmatch(k) for k in p)]
+
+
+def keeper_half(copy: Path, keeper: str) -> str | None:
+    half = read(copy / "boxes" / "keepers" / keeper)
+    return half if PUBLIC_HALF.fullmatch(half) else None
+
+
+def box_watch(own: str | None, words: list[str]) -> None:
+    """Runs until it is ended; `commons up` starts it. Looks at sizes and times alone, and saves once they have been quiet."""
+    member = me(own)
+    box = Box(member)
+    lock = open(box.dir / "watch.lock", "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return
+    write_private(box.dir / "watch.pid", f"{os.getpid()}\n")
+    woken, wake = os.pipe()
+    signal.signal(signal.SIGTERM, lambda *_: os.write(wake, b"x"))
+
+    def done(noted: dict, step) -> bool:
+        try:
+            step(noted)
+            noted["problems"].pop(step.__name__, None)
+            return True
+        except (Refusal, OSError) as error:
+            noted["problems"][step.__name__] = str(error)
+            return False
+
+    last, changed, since, tidied, not_before, ended = None, 0.0, None, -TIDY_SECONDS, 0.0, False
+    while True:
+        try:  # the state may have been set aside, or moved and made anew
+            if not os.path.samestat(os.stat(box.dir / "watch.lock"), os.fstat(lock.fileno())):
+                return
+        except FileNotFoundError:
+            return
+        now = time.monotonic()
+        with box.held() as noted:
+            looked = (box.look(noted["folders"]), box.refs_look(noted["folders"]))
+            if looked != last:
+                last, changed, since = looked, now, now if since is None else since
+            quiet = since is not None and (now - changed >= QUIET_SECONDS or now - since >= LONGEST_SECONDS)
+            if (quiet and now >= not_before) or (ended and since is not None):
+                if done(noted, box.save):
+                    since = None
+                else:
+                    not_before = now + AGAIN_SECONDS
+            if now - tidied >= TIDY_SECONDS:
+                tidied = now
+                done(noted, box.cut_spares)
+                done(noted, box.clear)
+            done(noted, box.lay)
+        if ended:
+            return
+        ended = bool(select.select([woken], [], [], LOOK_SECONDS)[0])
+
+
+# --- the commands of the box ---------------------------------------------------------------------
+def box_of(own: str | None) -> Box:
+    box = Box(me(own))
+    if not box.stands:
+        raise Refusal(f"{box.member.id} has no box yet: `commons box add <folder>` makes one")
+    return box
+
+
+def real_path(folders: dict[str, str], path: str) -> str:
+    name, slash, rest = path.partition("/")
+    return f"{folders.get(name, name)}{slash}{rest}"
+
+
+def box_troubles(box: Box) -> list[str]:
+    """What the member has to hear: what is not in the box, and what went wrong."""
+    noted = box.noted()
+    left = [f"{real_path(noted['folders'], path)} {why}" for path, why in sorted(noted["left"].items())]
+    lines = [f"Left out: {one}." for one in left[:LEFT_NAMED]]
+    lines += [f"Left out: {len(left) - LEFT_NAMED} more."] if len(left) > LEFT_NAMED else []
+    for what in noted["strange"]:
+        file = "boxes/pairs" if what == "pairs" else f"boxes/keepers/{what}"
+        lines.append(f"{file} changed since it was first seen, and is not followed. Ask whoever it concerns, by another way than the folder; if it is right, `commons box trust {what}`.")
+    return lines + [f"Trouble: {problem}." for problem in noted["problems"].values()]
+
+
+def box_spares(box: Box) -> str:
+    noted = box.noted()
+    pairs = [pair for pair in noted["trusted"].get("pairs", []) if box.member.id not in pair]
+    if not pairs:
+        return "No spare is cut: boxes/pairs names no pair of keepers for you. If this machine goes, nobody can open the box."
+    missing = sorted({k for pair in pairs for k in pair if k not in noted["trusted"].get("keepers", {})})
+    cut = ", ".join(name.replace("+", " with ") for name in sorted(noted["cut"])) or "nobody yet"
+    wait = f" Missing: {', '.join(missing)}, until each has run `commons box keep`." if missing else ""
+    return f"Spares: {cut}.{wait}"
+
+
+def box_show(own: str | None, words: list[str]) -> None:
+    box = box_of(own)
+    box.start()
+    noted, files = box.noted(), locked_files(box.files)
+    saved = f"last save {age_of(files[-1].stat().st_mtime)}, {files[-1].name}" if files else "nothing saved yet"
+    print(f"{box.member.id}: {len(files)} locked files, {size(sum(f.stat().st_size for f in files))}; {saved}")
+    for name, folder in noted["folders"].items():
+        print(f"  {name}: {folder}")
+    for line in (*box_troubles(box), box_spares(box)):
+        print(line)
+    if noted["healed"]:
+        name, when = noted["healed"][-1]
+        print(f"Laid back after it was missing or altered in the shared folder: {name}, {age_of(when)}; {len(noted['healed'])} such noted.")
+
+
+def box_saved(box: Box, change) -> None:
+    """Makes the change to what the box knows, then saves, without waiting for the watcher."""
+    with box.held() as noted:
+        change(noted)
+        box.save(noted)
+        noted["problems"].pop("save", None)
+        box.cut_spares(noted)
+        box.lay(noted)
+
+
+def box_add(own: str | None, words: list[str]) -> None:
+    member = me(own)
+    box = Box(member)
+    if not words:
+        raise Refusal("name a folder: `commons box add <folder>`")
+    if member.id in ("keepers", "pairs"):
+        raise Refusal(f"boxes/{member.id} has another use, so a member of this name can have no box")
+    folders = [Path(word).expanduser().resolve() for word in words]
+    for folder in folders:
+        if not folder.is_dir():
+            raise Refusal(f"{folder} is no folder")
+        if folder == base().resolve() or base().resolve() in folder.parents or folder.name.lower() == ".git":
+            raise Refusal(f"{folder} holds keys, or what the shared folder carries already; it goes into no box")
+    if not box.stands:
+        if locked_files(box.place):
+            raise Refusal(
+                f"{box.place} holds a box of yours from before, and its key is not here: a new one would take its spares away. Get it back "
+                f"first, by `commons box ask {member.id}`. Only if you give it up for good, move that folder away"
+            )
+        stands = member.folder()
+        if not stands or not stands["in_sync"]:
+            raise Refusal("your copy is not in sync yet, so nobody can say whether a box of yours from before is in it. Try again in a minute")
+
+    def change(noted: dict) -> None:
+        box.public_half()
+        for folder in folders:
+            if str(folder) not in noted["folders"].values():
+                name = plain = folder.name or "root"
+                while name in noted["folders"]:
+                    name = f"{plain}-{int(name[len(plain) + 1:] or 1) + 1}"
+                noted["folders"][name] = str(folder)
+
+    box_saved(box, change)
+    box_show(own, [])
+
+
+def box_drop(own: str | None, words: list[str]) -> None:
+    box = box_of(own)
+    if len(words) != 1:
+        raise Refusal("name the folder: `commons box drop <folder>`")
+    asked = str(Path(words[0]).expanduser().resolve())
+
+    def change(noted: dict) -> None:
+        names = [name for name, folder in noted["folders"].items() if folder == asked]
+        if not names:
+            raise Refusal(f"{asked} is not in the box")
+        del noted["folders"][names[0]]
+
+    box_saved(box, change)
+    print(f"{asked} is no longer saved; its older states stay in the box")
+
+
+def box_check(own: str | None, words: list[str]) -> int:
+    """Opens all that lies in the shared folder and compares it with the folders."""
+    box = box_of(own)
+    box_saved(box, lambda noted: None)
+    with box.held() as noted, tempfile.TemporaryDirectory(dir=box.dir) as scratch:
+        files = locked_files(box.place)
+        bad = [f"{name}: {why}" for name, why in opened(files, box.dir / "key", Path(scratch)).items()]
+        repository, into = Path(scratch) / "git", Path(scratch) / "back"
+        into.mkdir()
+        commit = git(repository, "rev-parse", "-q", "--verify", BOX, may_fail=True).decode().strip()
+        if commit != box.commit_of(SENT):
+            bad.append("what came out is not the last state")
+        bad += unpacked(repository, commit, into) if commit else []
+        found, shut = box.look(noted["folders"])
+        same = 0
+        for path, seen in found.items():
+            there, back = Path(real_path(noted["folders"], path)), into / path
+            if path in noted["left"] or box.seen.get(path) != seen:  # changed since it was saved
+                continue
+            read_ = os.readlink if stat.S_ISLNK(seen[0]) else Path.read_bytes
+            if os.path.lexists(back) and read_(there) == read_(back):
+                same += 1
+            else:
+                bad.append(f"{there} did not come back the same")
+    print(f"no: {'; '.join(bad)}" if bad else f"yes: {len(files)} locked files opened, and {same} files came back the same")
+    return 1 if bad else 0
+
+
+def box_keep(own: str | None, words: list[str]) -> None:
+    member = me(own)
+    box = Box(member)
+    with box.held():
+        half = box.public_half("keeper")
+        if member.copy.is_dir():
+            whole(member.copy / "boxes" / "keepers" / member.id, f"{half}\n".encode(), box.dir)
+    print(f"{member.id} can keep spares, for the pairs that boxes/pairs names. Where your copy stands still, send this file to a member "
+          f"whose copy does not, to be laid there as boxes/keepers/{member.id}:\n{box.dir / 'keeper.pub'}")
+
+
+def box_trust(own: str | None, words: list[str]) -> None:
+    box = box_of(own)
+    if len(words) != 1:
+        raise Refusal("say whom or what you checked: `commons box trust <keeper>`, or `commons box trust pairs`")
+    now = pairs_in(box.member.copy) if words[0] == "pairs" else keeper_half(box.member.copy, words[0])
+    if not now:
+        raise Refusal(f"boxes/{'pairs' if words[0] == 'pairs' else f'keepers/{words[0]}'} is not there, or not readable as such")
+    with box.held() as noted:
+        if words[0] == "pairs":
+            noted["trusted"]["pairs"] = now
+        else:
+            noted["trusted"].setdefault("keepers", {})[words[0]] = now
+        box.cut_spares(noted)
+        box.lay(noted)
+    print(box_spares(box))
+
+
+def box_ask(own: str | None, words: list[str]) -> None:
+    if len(words) != 1:
+        raise Refusal("say whose box: `commons box ask <member id>`")
+    box = Box(Member(words[0]))
+    with box.held():
+        half = box.public_half("ask")
+    print(f"""{half}
+
+That is the public half of a key made for this one time; it is no secret. Now:
+1. Whoever looks after the machine that is gone tells two keepers so, a pair of boxes/pairs. {NOT_BY_WORD}
+2. Each of the two runs `commons box give {words[0]} {half} <the other keeper>` and sends you the file it prints, as a file.
+3. Run here: `commons box back {words[0]} <file> <file> <new folder>`""")
+
+
+def box_give(own: str | None, words: list[str]) -> None:
+    words, file = taken_out(words, "--half")
+    member = me(own)
+    if len(words) != 3 or not PUBLIC_HALF.fullmatch(words[1]):
+        raise Refusal("say whose box, for which key, and with whom: `commons box give <member id> <public half> <other keeper>`")
+    whose, half, other = Member(words[0]).id, words[1], Member(words[2]).id
+    box, name = Box(member), "+".join(sorted((member.id, other)))
+    part = Path(file).expanduser() if file else member.copy / "boxes" / whose / "spare" / name / f"{member.id}.age"
+    if not part.is_file():
+        raise Refusal(f"{part} is not there. If your copy stands still, have the file sent to you and name it: `--half <file>`")
+    print(NOT_BY_WORD)
+    with box.held():
+        box.secret_half("keeper")
+        out = box.dir / "given" / f"{whose}.{name}.{member.id}.{secrets.token_hex(4)}.age"
+        whole(out, age("-r", half, give=age("-d", "-i", str(box.dir / "keeper"), give=part.read_bytes())), box.dir)
+    print(f"If that is so, send this file, as a file, to whoever asked; it opens nothing without the other half:\n{out}")
+
+
+def taken_out(words: list[str], option: str) -> tuple[list[str], str | None]:
+    if option not in words[:-1]:
+        return words, None
+    at = words.index(option)
+    return words[:at] + words[at + 2:], words[at + 1]
+
+
+def box_back(own: str | None, words: list[str]) -> int:
+    words, at = taken_out(words, "--at")
+    if len(words) not in (2, 4):
+        raise Refusal("`commons box back <member id> [<file> <file>] <new folder>`")
+    whose, parts, into = Member(words[0]), words[1:-1], Path(words[-1]).expanduser().resolve()
+    box, reader = Box(whose), whose if whose.joined else me(own)
+    files = locked_files(reader.copy / "boxes" / whose.id)
+    if not files:
+        raise Refusal(f"{reader.copy} holds no box of {whose.id}")
+    if into.exists() and (not into.is_dir() or any(into.iterdir())):
+        raise Refusal(f"{into} is not empty; name a new folder")
+    with box.held() as noted, tempfile.TemporaryDirectory(dir=box.dir) as scratch:
+        key = box.dir / "key"
+        if parts:
+            box.secret_half("ask")
+            one, two = (age("-d", "-i", str(box.dir / "ask"), give=Path(part).expanduser().read_bytes()) for part in parts)
+            key = Path(scratch) / "key"
+            write_private(key, (joined(one, two) if len(one) == len(two) else b"").decode("latin-1") + "\n")
+            try:
+                half = age("-y", give=key.read_bytes(), program="age-keygen")
+            except Refusal:
+                raise Refusal("the two files do not belong together: they have to come from the two keepers of one pair, and both for this key") from None
+        else:
+            box.secret_half("key")
+        failed = opened(files, key, Path(scratch))
+        repository = Path(scratch) / "git"
+        states = [line.split() for line in git(repository, "log", "--format=%H %ct", BOX, may_fail=True).decode().splitlines()]
+        if not states:
+            raise Refusal(f"nothing of it opened: {next(iter(failed.values()), 'no file held a state')}")
+        fitting_ = [(commit, int(when)) for commit, when in states if not at or stamp(int(when))[:len(at)] <= at]
+        if not fitting_:
+            raise Refusal(f"no state is that old; the oldest is {stamp(int(states[-1][1]))}")
+        commit, when = fitting_[0]
+        into.mkdir(parents=True, exist_ok=True)
+        troubles = unpacked(repository, commit, into)
+        said = said_by(repository, commit)
+        if parts and not box.stands:
+            # The box goes on from here as it was. Only what opened counts as this member's own, to be cleared one day.
+            os.replace(repository, box.git)
+            box.files.mkdir(exist_ok=True)
+            for file in files:
+                if file.name not in failed:
+                    shutil.copy2(file, box.files)
+            os.replace(key, box.dir / "key")
+            whole(box.dir / "key.pub", half, box.dir)
+            for name in ("ask", "ask.pub"):
+                (box.dir / name).unlink()
+            print(f"The key lies in {box.dir} again; `commons box add <folder>` goes on with the box.")
+    print(f"The state of {stamp(when)}, {age_of(when)}, lies in {into}:")
+    for name, one in said.items():
+        print(f"  {name}: {one['path']}{', with its history' if tips_of({name: one}) else ''}")
+    folder = reader.folder()
+    if not folder or not folder["in_sync"]:
+        print("Your copy is not in sync, so a newer state may still come: see `commons status`.")
+    for trouble in [*troubles, *(f"{name} did not open: {why}" for name, why in failed.items())]:
+        print(f"Trouble: {trouble}.")
+    return 1 if troubles or failed else 0
+
+
+BOX_COMMANDS = {
+    "add": box_add, "drop": box_drop, "check": box_check, "keep": box_keep, "trust": box_trust,
+    "ask": box_ask, "give": box_give, "back": box_back, "watch": box_watch,
+}
+
+
+def box(own: str | None, words: list[str]) -> int | None:
+    if words and words[0] not in BOX_COMMANDS:
+        raise Refusal(f"`commons box {words[0]}` is no command: {', '.join(c for c in BOX_COMMANDS if c != 'watch')}, or nothing after `box`")
+    try:
+        return BOX_COMMANDS[words[0]](own, words[1:]) if words else box_show(own, [])
+    except OSError as error:
+        raise Refusal(str(error)) from None
+
+
 # --- the commands --------------------------------------------------------------------------------
 def join(own: str | None, words: list[str]) -> None:
     named = words[0] if words else own or os.environ.get("COMMONS_MEMBER")
@@ -305,6 +1167,7 @@ def up(own: str | None, words: list[str]) -> None:
     member = me(words[0] if words else own)
     with member.alone():
         member.start()
+        Box(member).start()
     print(f"{member.id}: {member.copy}; {member.stands()}")
 
 
@@ -371,10 +1234,11 @@ def invite(own: str | None, words: list[str]) -> None:
 def down(own: str | None, words: list[str]) -> None:
     member = me(words[0] if words else own)
     with member.alone():
+        Box(member).stop()
         print(f"{member.id}: {'stopped' if member.stop() else 'did not run'}")
 
 
-COMMANDS = {"join": join, "up": up, "path": path, "status": status, "invite": invite, "down": down}
+COMMANDS = {"join": join, "up": up, "path": path, "status": status, "invite": invite, "box": box, "down": down}
 PAGE_COMMANDS = ("log", "blame", "diff", "restore")
 
 

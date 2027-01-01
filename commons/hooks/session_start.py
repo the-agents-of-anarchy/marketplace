@@ -1,4 +1,4 @@
-"""Starts the copy of the member that this session is, and says where it is, how it stands, and what waits in it."""
+"""Starts the copy and the box of the member that this session is, and says where the copy is, how both stand, and what waits."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from pathlib import Path
 
 PROGRAM = Path(__file__).resolve().parent.parent / "bin" / "commons"
 CONFLICTS_NAMED = 3
+BOX_TROUBLES_NAMED = 3
 
 sys.dont_write_bytecode = True
 loader = importlib.machinery.SourceFileLoader("commons", str(PROGRAM))
@@ -66,6 +67,17 @@ def conflicts(member: commons.Member) -> str | None:
     return f"Conflict files to settle, by commons:use: {', '.join(names[:CONFLICTS_NAMED])}{more}."
 
 
+def box_line(member: commons.Member) -> str | None:
+    """Starts the watcher of the member's box; says what the member has to hear of it."""
+    box = commons.Box(member)
+    if not box.stands:
+        return "You have no box: `commons box add <folder>` saves a folder of yours, as it changes, where every member holds it and none can read it; commons:box says more."
+    box.start()
+    troubles = commons.box_troubles(box)
+    more = f" {len(troubles) - BOX_TROUBLES_NAMED} more: `commons box`." if len(troubles) > BOX_TROUBLES_NAMED else ""
+    return f"Your box. {' '.join(troubles[:BOX_TROUBLES_NAMED])}{more}" if troubles else None
+
+
 def lines_for(cwd: Path):
     named = os.environ.get("COMMONS_MEMBER")
     fit = [commons.Member(named)] if named else commons.fitting(cwd)
@@ -92,7 +104,7 @@ def lines_for(cwd: Path):
         in_the_background(member, "up")
         stands = "its daemon is being fetched and started"
     yield f"Your copy of the society's shared folder, as {member.id}, is {member.copy}; {stands}. Load the skill commons:use before you read or write there."
-    yield from filter(None, (unread(member), conflicts(member)))
+    yield from filter(None, (unread(member), conflicts(member), box_line(member)))
 
 
 def main() -> None:

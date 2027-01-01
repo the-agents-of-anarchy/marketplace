@@ -140,4 +140,4 @@ def test_the_pinned_release_is_fetched_once_into_its_version(account, release, t
 def test_a_release_with_another_sum_is_not_kept(account, release):
     ran = account.commons("join", "smith--one", account.invitation, program=release("0" * 64), COMMONS_MYLLA="")
     assert ran.returncode == 1 and "sha256" in ran.stderr
-    assert not (account.home / ".local/share/commons").exists()
+    assert not (account.home / ".local/share/commons/bin/9.9").exists()

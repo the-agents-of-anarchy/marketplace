@@ -1,5 +1,7 @@
 import json
+import os
 import re
+import signal
 import subprocess
 import time
 from pathlib import Path
@@ -14,6 +16,7 @@ SECRETS = {
     "an invitation": "mylla-" + "invitation:" + "abcd2345" * 8,
     "a private key": "-----BEGIN OPENSSH " + "PRIVATE KEY-----",
     "an age key": "AGE-SECRET-" + "KEY-1" + "Q" * 58,
+    "an age key ": "AGE-SECRET-" + "KEY-PQ-1" + "Q" * 58,
     "an AI service's key": "sk-" + "ant-api03-" + TAIL,
     "a GitHub token": "gh" + "p_" + TAIL[:36],
     "a GitLab token": "glp" + "at-" + TAIL[:20],
@@ -73,7 +76,7 @@ BROKEN = "#!/bin/sh\nexit 1\n"
 def test_a_secret_is_refused_by_line_and_shape_and_never_printed(hook, copy, shape):
     ran = hook("PreToolUse", write(copy / "new" / "page.md", f"first\nkey: {SECRETS[shape]}\n"))
     assert ran.returncode == 2
-    assert f"line 2 of the new text looks like {shape}" in ran.stderr
+    assert f"line 2 of the new text looks like {shape.strip()}" in ran.stderr
     assert SECRETS[shape] not in ran.stderr + ran.stdout
 
 
@@ -205,7 +208,7 @@ def test_the_start_after_a_reboot_starts_the_daemon_and_names_what_waits(start, 
     (copy / "commons.md").write_text("- one\n- two\n- three\n")
     (copy / "page.conflict-b-20270101T1200.md").write_text("x")
     card(account, 1)
-    first, second, third = start()
+    first, second, third, _ = start()
     assert str(copy) in first and "its daemon runs, in sync" in first and "commons:use" in first
     assert "2 lines past your card's commons_read (1)" in second
     assert "page.conflict-b-20270101T1200.md" in third
@@ -213,9 +216,23 @@ def test_the_start_after_a_reboot_starts_the_daemon_and_names_what_waits(start, 
     assert "read it from the top" in start()[1]
 
 
-def test_a_member_with_nothing_waiting_gets_one_line(start, account):
+def test_a_member_with_nothing_waiting_gets_one_line_once_it_has_a_box(start, account):
     account.join()
+    first, second = start()
+    assert "`commons box add <folder>`" in second
+    (account.work / "diary.md").write_text("x")
+    account.commons("box", "add", account.work)
     assert len(start()) == 1
+
+
+def test_the_start_names_what_the_box_leaves_out_and_starts_a_dead_watcher(start, account):
+    account.join()
+    (account.work / "my.key").write_text("x")
+    account.commons("box", "add", account.work)
+    os.kill(account.pid("smith--one", "box/watch.pid"), signal.SIGKILL)
+    _, line = start()
+    assert line == f"Your box. Left out: {account.work}/my.key is named like a key."
+    account.until(lambda: account.watches())
 
 
 def test_several_members_of_one_folder_are_listed_with_the_command(start, account):
@@ -238,7 +255,7 @@ def test_a_daemon_that_does_not_start_is_said_and_stops_nothing(start, account):
     account.join()
     account.commons("down")
     account.stub("broken", BROKEN)
-    (line,) = start(COMMONS_MYLLA=str(account.stubs / "broken"))
+    line, _ = start(COMMONS_MYLLA=str(account.stubs / "broken"))
     assert "nothing travels: the daemon did not start" in line
 
 

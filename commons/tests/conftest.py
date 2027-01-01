@@ -1,7 +1,9 @@
+import json
 import os
 import signal
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -23,6 +25,11 @@ class Account:
         self.mylla.write_text(f"#!{sys.executable}\n" + (PLUGIN / "tests" / "stand_in_mylla.py").read_text())
         self.mylla.chmod(MODE)
         self.base = self.home / ".local/state/commons"
+        programs = self.home / ".local/share/commons/bin" / json.loads((PLUGIN / "age-release.json").read_text())["version"]
+        programs.mkdir(parents=True)
+        for name in ("age", "age-keygen"):
+            (programs / name).write_text(f"#!{sys.executable}\n" + (PLUGIN / "tests" / "stand_in_age.py").read_text())
+            (programs / name).chmod(MODE)
         self.invitation = tmp_path / "invitation"
         self.invitation.write_text("good-1\n")
 
@@ -39,8 +46,21 @@ class Account:
         assert ran.returncode == 0, ran.stderr
         return self.base / member / "common"
 
-    def pid(self, member="smith--one"):
-        return int((self.base / member / "daemon.pid").read_text())
+    def pid(self, member="smith--one", noted="daemon.pid"):
+        return int((self.base / member / noted).read_text())
+
+    def watches(self, member="smith--one"):
+        """The number of the process that watches over the member's box, if it runs."""
+        noted = self.base / member / "box/watch.pid"
+        shown = subprocess.run(["ps", "-ww", "-p", noted.read_text().strip(), "-o", "command="], capture_output=True, text=True).stdout if noted.is_file() else ""
+        return self.pid(member, "box/watch.pid") if f"box watch {self.base / member}" in shown else None
+
+    @staticmethod
+    def until(holds, seconds=20):
+        end = time.monotonic() + seconds
+        while not holds():
+            assert time.monotonic() < end, "it did not come to hold"
+            time.sleep(0.05)
 
     def stub(self, name, script):
         (self.stubs / name).write_text(script)
@@ -51,7 +71,7 @@ class Account:
 def account(tmp_path):
     made = Account(tmp_path)
     yield made
-    for noted in made.base.glob("*/daemon.pid"):
+    for noted in [*made.base.glob("*/box/watch.pid"), *made.base.glob("*/daemon.pid")]:
         shown = subprocess.run(["ps", "-p", noted.read_text().strip(), "-o", "command="], capture_output=True, text=True).stdout
         if str(tmp_path) in shown:
             os.kill(int(noted.read_text()), signal.SIGTERM)

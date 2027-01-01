@@ -32,7 +32,7 @@ if not answers():
     sys.exit("no daemon answers")
 if command == "status":
     members = json.loads((home / "members").read_text()) if (home / "members").exists() else []
-    folders = [{"in_sync": True, "members": members}] if joined.exists() else []
+    folders = [{"in_sync": not (home / "not-in-sync").exists(), "members": members}] if joined.exists() else []
     print(json.dumps({"folders": folders}) if as_json else f"{len(folders)} folders")
 elif command == "join":
     invitation = Path(rest[1]).read_text().strip()
