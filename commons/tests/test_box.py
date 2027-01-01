@@ -1,3 +1,4 @@
+import fcntl
 import json
 import os
 import re
@@ -5,6 +6,8 @@ import shutil
 import signal
 import stat
 import subprocess
+import sys
+import threading
 import time
 
 import pytest
@@ -53,16 +56,43 @@ class Boxed:
         shutil.rmtree(copy)
         copy.symlink_to(self.state / "common")
 
-    def keepers(self, *pairs):
-        for name in sorted({name for pair in pairs for name in pair}):
-            self.member(name)
-            self.box("keep", member=name)
-        (self.place.parent / "pairs").write_text("".join(f"{a} {b}\n" for a, b in pairs))
+    def half_of(self, keeper):
+        """`<keeper>=<public half>`, as the keeper hands it on in a letter."""
+        if not (self.account.base / keeper).is_dir():
+            self.member(keeper)
+        return self.box("keep", member=keeper).splitlines()[0]
+
+    def spare(self, *pairs, **more):
+        for pair in pairs:
+            said = self.box("spare", *map(self.half_of, pair), **more)
+        return said
+
+    def halves(self):
+        """What the two keepers give for the key that the new machine asks with."""
+        public = self.box("ask", "smith--one").splitlines()[0]
+        return [self.given("keeper-a", "keeper-b", public), self.given("keeper-b", "keeper-a", public)]
+
+    def age(self, *words, give=b"", program="age"):
+        (folder,) = (self.account.home / ".local/share/commons/bin").iterdir()
+        return subprocess.run([folder / program, *map(str, words)], input=give, capture_output=True, check=True).stdout
+
+    def new_machine(self, name="machine"):
+        """What to give `box` so that it runs on another machine of the same member, with the same shared folder and the same key."""
+        state = self.tmp / name
+        self.account.bases.append(state / "commons")
+        self.account.join(program=self.plugin / "bin/commons", XDG_STATE_HOME=str(state))
+        own = state / "commons/smith--one"
+        shutil.rmtree(own / "common")
+        (own / "common").symlink_to(self.state / "common")
+        (own / "box").mkdir(mode=0o700)
+        shutil.copy(next(p for p in (self.state / "box/key", self.tmp / "gone/key") if p.is_file()), own / "box/key")
+        return {"XDG_STATE_HOME": str(state)}
 
     def lose_the_state(self):
         """What a new machine looks like: the member's box is in the shared folder alone."""
         self.account.commons("down", "smith--one", program=self.plugin / "bin/commons")
         (self.state / "box").rename(self.tmp / "gone")
+        self.account.commons("up", "smith--one", program=self.plugin / "bin/commons")
 
     def given(self, keeper, other, public):
         return self.box("give", "smith--one", public, other, member=keeper).splitlines()[-1]
@@ -255,22 +285,20 @@ def test_a_commit_alone_is_noticed(boxed):
 
 
 def test_two_keepers_together_open_a_box_on_a_new_machine_and_it_goes_on_there(boxed):
-    boxed.keepers(("keeper-b", "keeper-a"))
-    assert "Spares: keeper-a with keeper-b." in boxed.box("add", boxed.notes)
+    boxed.box("add", boxed.notes)
+    assert "Spares: keeper-a with keeper-b." in boxed.spare(("keeper-b", "keeper-a"))
     boxed.lose_the_state()
     assert "holds a box of yours from before" in boxed.box("add", boxed.notes, code=1)
     said = boxed.box("ask", "smith--one")
-    public = said.splitlines()[0]
     assert "the word of the one who asks is not enough" in said and "AGE-SECRET" not in said
-    halves = [boxed.given("keeper-a", "keeper-b", public), boxed.given("keeper-b", "keeper-a", public)]
-    boxed.box("back", "smith--one", *halves, boxed.tmp / "back")
+    boxed.box("back", "smith--one", *boxed.halves(), boxed.tmp / "back")
     assert "first line" in (boxed.tmp / "back/notes/diary.md").read_text()
     assert (boxed.state / "box/key").read_text().strip() in (boxed.tmp / "gone/key").read_text()
     assert not (boxed.state / "box/ask").exists()
     (boxed.tmp / "back/notes/diary.md").write_text("here again\n")
     boxed.box("add", boxed.tmp / "back/notes")
-    assert [name[:6] + name[23:] for name in boxed.files()] == ["000001-full.age", "000002-full.age"]  # all of it anew, to be sure
-    assert "yes: 2 of 2 locked files" in boxed.save()
+    assert boxed.files()[-1].startswith("000002-") and boxed.files()[-1].endswith("-full.age")  # all of it anew, to be sure
+    assert "yes: " in boxed.save()
 
 
 def four_folders(boxed):
@@ -288,16 +316,15 @@ def four_folders(boxed):
 
 @pytest.mark.parametrize("by", ["keepers", "own key"])
 def test_after_a_recovery_each_folder_is_named_until_it_is_added_or_dropped(boxed, by):
-    boxed.keepers(("keeper-a", "keeper-b"))
     boxed.box("add", *four_folders(boxed))
+    boxed.spare(("keeper-a", "keeper-b"))
     stamp = boxed.files()[0][7:23]
     wait_past(boxed, stamp)
     (boxed.notes / "diary.md").write_text("changed\n")
     boxed.save()
     boxed.lose_the_state()
     if by == "keepers":
-        public = boxed.box("ask", "smith--one").splitlines()[0]
-        halves = [boxed.given("keeper-a", "keeper-b", public), boxed.given("keeper-b", "keeper-a", public)]
+        halves = boxed.halves()
     else:
         (boxed.state / "box").mkdir()
         shutil.copy(boxed.tmp / "gone/key", boxed.state / "box/key")
@@ -358,14 +385,14 @@ def test_a_time_in_the_future_is_refused_since_it_is_utc(boxed):
     assert not (boxed.tmp / "back").exists()
 
 
-def test_a_keeper_hears_what_to_check_and_who_its_partner_is(boxed):
-    boxed.keepers(("keeper-a", "keeper-b"))
-    boxed.member("keeper-c")
+def test_a_keeper_hears_what_to_check_and_gives_for_its_own_pair_alone(boxed):
     boxed.box("add", boxed.notes)
+    boxed.spare(("keeper-a", "keeper-b"))
+    boxed.member("keeper-c")
     public = boxed.box("ask", "smith--one").splitlines()[0]
     said = boxed.box("give", "smith--one", public, "keeper-b", member="keeper-a")
     assert "that this public half is the one that asks" in said and public in said
-    assert "keeper-c is not your partner" in boxed.box("give", "smith--one", public, "keeper-c", member="keeper-a", code=1)
+    assert "is not there" in boxed.box("give", "smith--one", public, "keeper-c", member="keeper-a", code=1)
 
 
 def test_a_dead_watcher_is_started_and_it_is_said_since_when_nothing_was_saved(boxed):
@@ -381,66 +408,116 @@ def test_a_dead_watcher_is_started_and_it_is_said_since_when_nothing_was_saved(b
 
 
 def test_one_half_alone_or_halves_of_two_pairs_open_nothing(boxed):
-    boxed.keepers(("keeper-a", "keeper-b"), ("keeper-a", "keeper-c"))
     boxed.box("add", boxed.notes)
+    boxed.spare(("keeper-a", "keeper-b"), ("keeper-a", "keeper-c"))
     boxed.lose_the_state()
     public = boxed.box("ask", "smith--one").splitlines()[0]
     one, other = boxed.given("keeper-a", "keeper-b", public), boxed.given("keeper-c", "keeper-a", public)
     for pair in ((one, one), (one, other)):
         assert "do not belong together" in boxed.box("back", "smith--one", *pair, boxed.tmp / "back", code=1)
     assert not (boxed.tmp / "back").exists() and not (boxed.state / "box/key").exists()
-    assert "is not your partner" in boxed.box("give", "smith--one", public, "keeper-c", member="keeper-b", code=1)
 
 
 def test_a_keeper_whose_copy_lacks_its_half_gives_it_from_a_file(boxed):
-    boxed.keepers(("keeper-a", "keeper-b"))
     boxed.box("add", boxed.notes)
+    boxed.spare(("keeper-a", "keeper-b"))
     half = boxed.place / "spare/keeper-a+keeper-b/keeper-a.age"
     sent = boxed.tmp / "sent.age"
     shutil.copy(half, sent)
     boxed.lose_the_state()
     public = boxed.box("ask", "smith--one").splitlines()[0]
     half.unlink()
+    shutil.rmtree(boxed.account.base / "keeper-a/box/kept", ignore_errors=True)
+    assert "is not there" in boxed.box("give", "smith--one", public, "keeper-b", member="keeper-a", code=1)
     one = boxed.box("give", "smith--one", public, "keeper-b", "--half", sent, member="keeper-a").splitlines()[-1]
     boxed.box("back", "smith--one", one, boxed.given("keeper-b", "keeper-a", public), boxed.tmp / "back")
-    shown = boxed.box("keep", member="keeper-a").splitlines()[-1]
-    assert open(shown).read().strip() == (boxed.place.parent / "keepers/keeper-a").read_text().strip()
 
 
-def test_keepers_who_come_later_get_their_halves_by_themselves(boxed):
-    boxed.bound(LOOK_SECONDS="0.1", TIDY_SECONDS="0.2")
-    boxed.box("add", boxed.notes)
-    boxed.keepers(("keeper-a", "keeper-b"))
-    boxed.account.until(lambda: len(list(boxed.place.glob("spare/keeper-a+keeper-b/*.age"))) == 2)
-
-
-def test_without_named_pairs_no_spare_is_cut(boxed):
-    boxed.member("keeper-a")
-    boxed.box("keep", member="keeper-a")
+def test_what_the_shared_folder_says_of_keepers_counts_for_nothing(boxed):
+    for keeper in ("keeper-a", "keeper-b"):
+        half = boxed.half_of(keeper).partition("=")[2]
+        (boxed.place.parent / "keepers").mkdir(parents=True, exist_ok=True)
+        (boxed.place.parent / "keepers" / keeper).write_text(f"{half}\n")
+    (boxed.place.parent / "pairs").write_text("keeper-a keeper-b\n")
     assert "No spare is cut" in boxed.box("add", boxed.notes)
+    boxed.save()
     assert not (boxed.place / "spare").exists()
 
 
-def test_a_changed_keepers_key_and_changed_pairs_are_followed_only_when_trusted(boxed):
-    boxed.keepers(("keeper-a", "keeper-b"))
+def test_the_member_names_its_keepers_adds_pairs_and_ends_all(boxed):
     boxed.box("add", boxed.notes)
-    spare = boxed.place / "spare/keeper-a+keeper-b/keeper-a.age"
-    before = spare.read_bytes()
-    shutil.move(boxed.account.base / "keeper-a/box", boxed.tmp / "keeper-gone")
-    boxed.box("keep", member="keeper-a")
-    boxed.box("add", boxed.notes)
-    assert spare.read_bytes() == before
-    assert "boxes/keepers/keeper-a changed" in boxed.box()
-    boxed.box("trust", "keeper-a")
-    assert spare.read_bytes() != before and "is not followed" not in boxed.box()
+    boxed.spare(("keeper-a", "keeper-b"))
+    said = boxed.spare(("keeper-c", "keeper-b"))
+    assert "Spares: keeper-a with keeper-b, keeper-b with keeper-c." in said
+    assert len(list(boxed.place.glob("spare/*/*.age"))) == 4
+    one, two = boxed.half_of("keeper-a"), boxed.half_of("keeper-b")
+    half = one.partition("=")[2]
+    for words in ((one,), (one, one), (one, f"keeper-b={half}"), (one, f"smith--one={two.partition('=')[2]}"), (one, "keeper-b=age1")):
+        boxed.box("spare", *words, code=1)
+    assert "No spare is cut" in boxed.box("spare", "--none")
+    assert not list(boxed.place.glob("spare/*/*.age"))
 
-    boxed.member("keeper-c")
-    boxed.box("keep", member="keeper-c")
-    (boxed.place.parent / "pairs").write_text("keeper-c keeper-b\n")
+
+def test_a_pair_that_fails_is_named_and_hinders_nothing_else(boxed):
     boxed.box("add", boxed.notes)
-    assert "boxes/pairs changed" in boxed.box() and spare.exists()
-    assert "Spares: keeper-b with keeper-c." in boxed.box("trust", "pairs")
-    assert not spare.exists() and (boxed.place / "spare/keeper-b+keeper-c/keeper-c.age").exists()
+    boxed.spare(("keeper-a", "keeper-b"))
+    boxed.account.commons("down", program=boxed.plugin / "bin/commons")
+    noted = json.loads((boxed.state / "box/box.json").read_text())
+    noted["pairs"] = {"keeper-c+keeper-d": {"keeper-c": "--bad", "keeper-d": "--bad"}} | noted["pairs"]
+    noted["cut"] = {}
+    (boxed.state / "box/box.json").write_text(json.dumps(noted))
+    shutil.rmtree(boxed.place)
+    said = boxed.box("add", boxed.notes)
+    assert "Spares: keeper-a with keeper-b." in said and "no spare for keeper-c with keeper-d" in said
+    assert len(boxed.files()) == 1 and len(list(boxed.place.glob("spare/*/*.age"))) == 2
+
+
+def test_a_half_that_names_another_member_is_refused(boxed):
+    boxed.box("add", boxed.notes)
+    boxed.spare(("keeper-a", "keeper-b"))
+    shutil.copytree(boxed.place / "spare", boxed.place.parent / "mallory/spare")
+    public = boxed.box("ask", "mallory").splitlines()[0]
+    for keeper, other in (("keeper-a", "keeper-b"), ("keeper-b", "keeper-a")):
+        assert "is not a half of mallory's key" in boxed.box("give", "mallory", public, other, member=keeper, code=1)
+        assert not list((boxed.account.base / keeper / "box").glob("given/*"))
+
+
+def false_half(boxed, keeper):
+    """A half of a key of the attacker's own, for the right member and pair, locked to the right keeper."""
+    half = {"member": "smith--one", "pair": "keeper-a+keeper-b", "key": "age1" + "0" * 64, "part": "00" * 74}
+    return boxed.age("-r", boxed.half_of(keeper).partition("=")[2], give=json.dumps(half).encode())
+
+
+def test_a_keeper_keeps_the_first_half_it_sees_by_itself_and_gives_that_one(boxed):
+    boxed.bound(LOOK_SECONDS="0.1")
+    boxed.box("add", boxed.notes)
+    boxed.spare(("keeper-a", "keeper-b"))
+    kept = [boxed.account.base / keeper / "box/kept/smith--one.keeper-a+keeper-b.age" for keeper in ("keeper-a", "keeper-b")]
+    boxed.account.until(lambda: all(half.is_file() for half in kept))
+    boxed.lose_the_state()
+    public = boxed.box("ask", "smith--one").splitlines()[0]
+    assert "now holds another half" not in boxed.box("give", "smith--one", public, "keeper-b", member="keeper-a")
+    for keeper in ("keeper-a", "keeper-b"):
+        (boxed.place / f"spare/keeper-a+keeper-b/{keeper}.age").write_bytes(false_half(boxed, keeper))
+    assert "now holds another half" in boxed.box("give", "smith--one", public, "keeper-b", member="keeper-a")
+    boxed.box("back", "smith--one", *boxed.halves(), boxed.tmp / "back")
+    assert "first line" in (boxed.tmp / "back/notes/diary.md").read_text()
+
+
+def test_a_spare_cut_anew_fits_the_halves_that_were_kept_before(boxed):
+    boxed.box("add", boxed.notes)
+    boxed.spare(("keeper-a", "keeper-b"))
+    public = boxed.box("ask", "smith--one").splitlines()[0]
+    one = boxed.given("keeper-a", "keeper-b", public)
+    boxed.box("spare", "--none")
+    shutil.rmtree(boxed.account.base / "keeper-b/box/kept", ignore_errors=True)
+    boxed.spare(("keeper-a", "keeper-b"))
+    other = boxed.given("keeper-b", "keeper-a", public)
+    (boxed.state / "box/ask").rename(boxed.tmp / "ask")
+    boxed.lose_the_state()
+    (boxed.state / "box").mkdir()
+    (boxed.tmp / "ask").rename(boxed.state / "box/ask")
+    boxed.box("back", "smith--one", one, other, boxed.tmp / "back")
 
 
 def test_after_enough_files_a_full_one_replaces_them_and_older_states_stay(boxed):

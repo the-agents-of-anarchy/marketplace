@@ -15,8 +15,10 @@
                                   member holds it and only your key opens it; `commons box drop <folder>` ends that
   commons box                     the folders, the size, the last save, what was left out, and who holds spares
   commons box check               unlock everything and compare it with the folders: yes or no
-  commons box keep                keep spares for others, with the other keeper of each pair that boxes/pairs names
-  commons box trust <keeper>|pairs   follow a keeper's key, or the list of pairs, that changed since it was first seen
+  commons box spare <keeper>=<public half> <keeper>=<public half>
+                                  cut your key in two, one half for each of these two keepers; said again with another pair,
+                                  for that one too; `commons box spare --none` ends all
+  commons box keep                keep spares for others; prints your public half, to be handed on in a letter
   commons box give <member id> <public half> <other keeper> [--half <file>]
                                   open no box before whoever looks after that machine has said, by a way you know, both
                                   that it is gone and that this public half is the one that asks: the word of the one who
@@ -82,6 +84,7 @@ AGAIN_SECONDS = 300  # after a save that failed
 FILE_BOUND = 2 << 20
 BOX_BOUND = 20 << 20  # locked
 PLAIN_BOUND = 200 << 20  # so that nobody's whole disk is packed only to be refused
+HALF_BOUND = 4 << 10
 FILES_BOUND = 300
 DAYS_BOUND = 30
 LEFT_NAMED = 20
@@ -364,7 +367,7 @@ def age(*words: str, give: bytes = b"", program: str = "age") -> bytes:
 
 
 def last_line(said: bytes) -> str:
-    lines = [line for line in said.decode(errors="replace").splitlines() if line.strip() and "report unexpected errors" not in line]
+    lines = [line for line in said.decode(errors="replace").splitlines() if line.strip() and "report unexpected" not in line]
     return lines[-1].rstrip(".") if lines else "it does not say why"
 
 
@@ -430,11 +433,13 @@ class Box:
         self.files = self.dir / "files"
         self.place = member.copy / "boxes" / member.id
         self.seen: dict[str, tuple] = {}  # what the files were like when they were last read
+        self.halves: dict[Path, tuple] = {}  # the same of the halves that others lay for this keeper, and what is to be said of each
 
     # what it knows
     def noted(self) -> dict:
         kept = self.dir / "box.json"
-        fresh = {"folders": {}, "waiting": {}, "left": {}, "laid": {}, "healed": [], "trusted": {}, "cut": {}, "strange": [], "problems": {}}
+        fresh = {"folders": {}, "waiting": {}, "left": {}, "laid": {}, "healed": [], "pairs": {}, "cut": {},
+                 "strange": [], "problems": {}}
         return fresh | (json.loads(kept.read_text()) if kept.is_file() else {})
 
     @contextlib.contextmanager
@@ -454,6 +459,10 @@ class Box:
     @property
     def stands(self) -> bool:
         return (self.dir / "key.pub").is_file() and self.git.is_dir()
+
+    @property
+    def keeps(self) -> bool:
+        return (self.dir / "keeper.pub").is_file()
 
     def public_half(self, name: str = "key") -> str:
         """Of the member's own key, its keeper's key, or a key to ask with; the key is made if there is none."""
@@ -688,33 +697,80 @@ class Box:
 
     # the spare
     def cut_spares(self, noted: dict) -> None:
-        """Cuts the key in two for each pair of keepers. A list or a keeper's key that changed since it was first seen is not followed."""
-        trusted, strange = noted["trusted"], []
-        listed = pairs_in(self.member.copy)
-        if listed and "pairs" not in trusted:
-            trusted["pairs"] = listed
-        elif listed and listed != trusted["pairs"]:
-            strange.append("pairs")
-        halves = trusted.setdefault("keepers", {})
-        for keeper in sorted({k for pair in trusted.get("pairs", []) for k in pair}):
-            half = keeper_half(self.member.copy, keeper)
-            if half and half != halves.setdefault(keeper, half):
-                strange.append(keeper)
-        noted["strange"] = strange
-        mine = {"+".join(pair): pair for pair in trusted.get("pairs", []) if self.member.id not in pair}
-        for name in set(noted["cut"]) - set(mine):
+        """Cuts the key in two for each pair of keepers that the member named. The same key is cut for a pair the same way each time,
+        so that a half kept from an earlier cut still fits."""
+        for name in set(noted["cut"]) - set(noted["pairs"]):
             for keeper in name.split("+"):
                 self.take_away(noted, f"spare/{name}/{keeper}.age")
             del noted["cut"][name]
-        for name, pair in mine.items():
-            wanted = [halves.get(keeper) for keeper in pair]
-            if None in wanted or noted["cut"].get(name) == wanted:
+        for name, halves in noted["pairs"].items():
+            if noted["cut"].get(name) == halves:
                 continue
-            secret = self.secret_half("key")
-            one = secrets.token_bytes(len(secret))
-            for keeper, half, part in zip(pair, wanted, (one, joined(one, secret))):
-                whole(self.files / "spare" / name / f"{keeper}.age", age("-r", half, give=part), self.dir)
-            noted["cut"][name] = wanted
+            try:
+                secret = self.secret_half("key")
+                one = hashlib.shake_256(f"{name}\n".encode() + secret).digest(len(secret))
+                for (keeper, half), part in zip(halves.items(), (one, joined(one, secret))):
+                    said = {"member": self.member.id, "pair": name, "key": self.public_half(), "part": part.hex()}
+                    whole(self.files / "spare" / name / f"{keeper}.age", age("-r", half, give=json.dumps(said).encode()), self.dir)
+                noted["cut"][name] = halves
+                noted["problems"].pop(f"spare {name}", None)
+            except (Refusal, OSError) as error:
+                noted["problems"][f"spare {name}"] = f"no spare for {name.replace('+', ' with ')}: {error}"
+
+    # the halves it keeps for others
+    def half_in(self, data: bytes, key: str, whose: str, pair: str | None = None) -> dict:
+        """What is locked in there, if it is a half of that member's key, and for that pair."""
+        try:
+            half = json.loads(age("-d", "-i", str(self.dir / key), give=data)) if len(data) <= HALF_BOUND else None
+            bytes.fromhex(half["part"])
+            member, named, _ = half["member"], half["pair"], half["key"]
+        except (ValueError, TypeError, KeyError):
+            raise Refusal("what is locked in there is no half of a key") from None
+        if member != whose:
+            by = member if isinstance(member, str) and MEMBER_ID.fullmatch(member) else "something else"
+            raise Refusal(f"that is not a half of {whose}'s key: inside it names {by}")
+        if pair and named != pair:
+            raise Refusal(f"that is a half of {whose}'s key for another pair than {pair}")
+        return half
+
+    def kept_half(self, whose: str, pair: str, file: Path) -> tuple[dict, bool]:
+        """The half seen first, which is kept here and counts; and whether the file holds another."""
+        own = self.dir / "kept" / f"{whose}.{pair}.age"
+        data = b""
+        if file.is_file():
+            with open(file, "rb") as opened_:
+                data = opened_.read(HALF_BOUND + 1)
+        if not own.is_file():
+            if not data:
+                raise Refusal(f"{file} is not there. If your copy stands still, have the file sent to you and name it: `--half <file>`")
+            half = self.half_in(data, "keeper", whose, pair)
+            whole(own, data, self.dir)
+            return half, False
+        half = self.half_in(own.read_bytes(), "keeper", whose, pair)
+        try:
+            same = not data or data == own.read_bytes() or self.half_in(data, "keeper", whose, pair) == half
+        except Refusal:
+            same = False
+        return half, not same
+
+    def keep_halves(self, noted: dict) -> None:
+        """Keeps the first half that it sees for each member and pair, since whatever lies there later may be anybody's."""
+        me_, found = self.member.id, {}
+        for file in sorted(self.member.copy.glob(f"boxes/*/spare/*/{me_}.age")):
+            whose, pair = file.parts[-4], file.parts[-2]
+            both = pair.split("+")
+            if not MEMBER_ID.fullmatch(whose) or len(both) != 2 or me_ not in both or not all(map(MEMBER_ID.fullmatch, both)):
+                continue
+            found[file] = self.halves.get(file)
+            if not found[file] or found[file][0] != marks(file):
+                try:
+                    _, another = self.kept_half(whose, pair, file)
+                    said = f"the shared folder holds another half of {whose}'s key for {pair} than the one you keep" if another else ""
+                except Refusal as refusal:
+                    said = f"{file}: {refusal}"
+                found[file] = (marks(file), said)
+        self.halves = found
+        noted["strange"] = [said for _, said in found.values() if said]
 
     # the process that does all this by itself
     def watched(self) -> bool:
@@ -728,8 +784,8 @@ class Box:
         return False
 
     def start(self) -> str:
-        """Starts the watcher where there is a box and none runs; replaces one that an older plugin started. Says if it found it dead."""
-        if not self.stands:
+        """Starts the watcher where there is a box, or a keeper, and none runs; replaces one that an older plugin started. Says if it found it dead."""
+        if not self.stands and not self.keeps:
             return ""
         command = [str(PROGRAM), "--as", self.member.id, "box", "watch", str(self.dir)]  # the folder only tells it from others
         if self.watched():
@@ -746,7 +802,7 @@ class Box:
             if time.monotonic() > until:
                 raise Refusal(f"the watcher of the box did not start; the end of {self.dir / 'watch.log'} says why")
             time.sleep(0.02)
-        return f"The watcher of your box was dead, and runs again. Nothing was saved from {stamp(last)}, {age_of(last)}, until now." if last else ""
+        return f"The watcher of your box was dead, and runs again. Nothing was saved from {stamp(last)}, {age_of(last)}, until now." if last and self.stands else ""
 
     def stop(self) -> bool:
         return self.watched() and self.member.end(self.dir / "watch.pid", f"box watch {self.dir}")
@@ -844,17 +900,6 @@ def joined(one: bytes, two: bytes) -> bytes:
     return bytes(a ^ b for a, b in zip(one, two))
 
 
-def pairs_in(copy: Path) -> list[list[str]]:
-    """The pairs of keepers that the society named, one line `<a> <b>` each."""
-    pairs = {tuple(sorted(line.split())) for line in read(copy / "boxes" / "pairs").splitlines()}
-    return [list(p) for p in sorted(pairs) if len(set(p)) == 2 == len(p) and all(MEMBER_ID.fullmatch(k) for k in p)]
-
-
-def keeper_half(copy: Path, keeper: str) -> str | None:
-    half = read(copy / "boxes" / "keepers" / keeper)
-    return half if PUBLIC_HALF.fullmatch(half) else None
-
-
 def box_watch(own: str | None, words: list[str]) -> None:
     """Runs until it is ended; `commons up` starts it. Looks at sizes and times alone, and saves once they have been quiet."""
     member = me(own)
@@ -887,20 +932,23 @@ def box_watch(own: str | None, words: list[str]) -> None:
         now = time.monotonic()
         os.utime(box.dir / "watch.pid")
         with box.held() as noted:
-            looked = (box.look(noted["folders"]), box.refs_look(noted["folders"]))
-            if looked != last:
-                last, changed, since = looked, now, now if since is None else since
-            quiet = since is not None and (now - changed >= QUIET_SECONDS or now - since >= LONGEST_SECONDS)
-            if (quiet and now >= not_before) or (ended and since is not None):
-                if done(noted, box.save):
-                    since = None
-                else:
-                    not_before = now + AGAIN_SECONDS
-            if now - tidied >= TIDY_SECONDS:
-                tidied = now
-                done(noted, box.cut_spares)
-                done(noted, box.clear)
-            done(noted, box.lay)
+            if box.stands:
+                looked = (box.look(noted["folders"]), box.refs_look(noted["folders"]))
+                if looked != last:
+                    last, changed, since = looked, now, now if since is None else since
+                quiet = since is not None and (now - changed >= QUIET_SECONDS or now - since >= LONGEST_SECONDS)
+                if (quiet and now >= not_before) or (ended and since is not None):
+                    if done(noted, box.save):
+                        since = None
+                    else:
+                        not_before = now + AGAIN_SECONDS
+                if now - tidied >= TIDY_SECONDS:
+                    tidied = now
+                    done(noted, box.cut_spares)
+                    done(noted, box.clear)
+                done(noted, box.lay)
+            if box.keeps:
+                done(noted, box.keep_halves)
         if ended:
             (box.dir / "watch.pid").unlink()
             return
@@ -943,21 +991,14 @@ def box_troubles(box: Box) -> list[str]:
     left = [f"{real_path(noted['folders'], path)} {why}" for path, why in sorted(noted["left"].items())]
     lines = [f"{line}." for line in not_saved_here(noted)] + [f"Left out: {one}." for one in left[:LEFT_NAMED]]
     lines += [f"Left out: {len(left) - LEFT_NAMED} more."] if len(left) > LEFT_NAMED else []
-    for what in noted["strange"]:
-        file = "boxes/pairs" if what == "pairs" else f"boxes/keepers/{what}"
-        lines.append(f"{file} changed since it was first seen, and is not followed. Ask whoever it concerns, by another way than the folder; if it is right, `commons box trust {what}`.")
-    return lines + [f"Trouble: {problem}." for problem in noted["problems"].values()]
+    return [*lines, *(f"As a keeper: {one}." for one in noted["strange"]), *(f"Trouble: {problem}." for problem in noted["problems"].values())]
 
 
 def box_spares(box: Box) -> str:
-    noted = box.noted()
-    pairs = [pair for pair in noted["trusted"].get("pairs", []) if box.member.id not in pair]
-    if not pairs:
-        return "No spare is cut: boxes/pairs names no pair of keepers for you. If this machine goes, nobody can open the box."
-    missing = sorted({k for pair in pairs for k in pair if k not in noted["trusted"].get("keepers", {})})
-    cut = ", ".join(name.replace("+", " with ") for name in sorted(noted["cut"])) or "nobody yet"
-    wait = f" Missing: {', '.join(missing)}, until each has run `commons box keep`." if missing else ""
-    return f"Spares: {cut}.{wait}"
+    cut = ", ".join(name.replace("+", " with ") for name in sorted(box.noted()["cut"]))
+    return f"Spares: {cut}." if cut else (
+        "No spare is cut from here: if this machine goes, nobody can open the box unless you named two keepers on a machine before. "
+        "`commons box spare <keeper>=<public half> <keeper>=<public half>` names them.")
 
 
 def box_show(own: str | None, words: list[str]) -> None:
@@ -981,6 +1022,7 @@ def box_saved(box: Box, change) -> None:
         change(noted)
         box.save(noted)
         noted["problems"].pop("save", None)
+        box.lay(noted)
         box.cut_spares(noted)
         box.lay(noted)
 
@@ -990,8 +1032,6 @@ def box_add(own: str | None, words: list[str]) -> None:
     box = Box(member)
     if not words:
         raise Refusal("name a folder: `commons box add <folder>`")
-    if member.id in ("keepers", "pairs"):
-        raise Refusal(f"boxes/{member.id} has another use, so a member of this name can have no box")
     folders = [Path(word).expanduser().resolve() for word in words]
     for folder in folders:
         if not folder.is_dir():
@@ -1074,31 +1114,35 @@ def box_check(own: str | None, words: list[str]) -> int:
 
 
 def box_keep(own: str | None, words: list[str]) -> None:
-    member = me(own)
-    box = Box(member)
+    box = Box(me(own))
     with box.held():
         half = box.public_half("keeper")
-        if member.copy.is_dir():
-            whole(member.copy / "boxes" / "keepers" / member.id, f"{half}\n".encode(), box.dir)
-    print(f"{member.id} can keep spares, for the pairs that boxes/pairs names. Where your copy stands still, send this file to a member "
-          f"whose copy does not, to be laid there as boxes/keepers/{member.id}:\n{box.dir / 'keeper.pub'}")
+    box.start()
+    print(f"{box.member.id}={half}\nHand that line on in a letter, not by the shared folder: whoever wants you as a keeper runs "
+          f"`commons box spare` with it and with the line of the other keeper. What they cut for you is kept here by itself.")
 
 
-def box_trust(own: str | None, words: list[str]) -> None:
+def box_spare(own: str | None, words: list[str]) -> None:
     box = box_of(own)
-    if len(words) != 1:
-        raise Refusal("say whom or what you checked: `commons box trust <keeper>`, or `commons box trust pairs`")
-    now = pairs_in(box.member.copy) if words[0] == "pairs" else keeper_half(box.member.copy, words[0])
-    if not now:
-        raise Refusal(f"boxes/{'pairs' if words[0] == 'pairs' else f'keepers/{words[0]}'} is not there, or not readable as such")
+    pair = dict(sorted(word.split("=", 1) for word in words if "=" in word))
+    right = len(words) == len(pair) == len(set(pair.values())) == 2 and all(MEMBER_ID.fullmatch(k) and PUBLIC_HALF.fullmatch(h) for k, h in pair.items())
+    if words != ["--none"] and not right:
+        raise Refusal("name two keepers, each with the public half that its `commons box keep` printed: `commons box spare <keeper>=<public half> <keeper>=<public half>`, or `commons box spare --none`")
+    if box.member.id in pair:
+        raise Refusal("a half that you keep yourself would be lost with this machine: name two others")
+    name = "+".join(pair)
     with box.held() as noted:
-        if words[0] == "pairs":
-            noted["trusted"]["pairs"] = now
-        else:
-            noted["trusted"].setdefault("keepers", {})[words[0]] = now
+        noted["pairs"] = {**noted["pairs"], name: pair} if pair else {}
+        noted["problems"] = {step: why for step, why in noted["problems"].items() if not step.startswith("spare ")}
         box.cut_spares(noted)
+        if not pair:
+            for left in box.place.glob("spare/*/*.age"):  # also what another machine of yours cut
+                left.unlink()
         box.lay(noted)
-    print(box_spares(box))
+        if f"spare {name}" in noted["problems"]:
+            del noted["pairs"][name]
+            raise Refusal(noted["problems"].pop(f"spare {name}"))
+    print(box_spares(box) + ("" if pair else " A half that a keeper has seen, it keeps."))
 
 
 def box_ask(own: str | None, words: list[str]) -> None:
@@ -1110,7 +1154,7 @@ def box_ask(own: str | None, words: list[str]) -> None:
     print(f"""{half}
 
 That is the public half of a key made for this one time; it is no secret. Now:
-1. Whoever looks after the machine that is gone reads this public half here, in your session, and tells both to two keepers, a pair of boxes/pairs. {NOT_BY_WORD}
+1. Whoever looks after the machine that is gone reads this public half here, in your session, and tells both to two keepers, a pair that {words[0]} named. {NOT_BY_WORD}
 2. Each of the two runs `commons box give {words[0]} {half} <the other keeper>` and sends you the file it prints, as a file.
 3. Run here: `commons box back {words[0]} <file> <file> <new folder>`""")
 
@@ -1121,19 +1165,23 @@ def box_give(own: str | None, words: list[str]) -> None:
     if len(words) != 3 or not PUBLIC_HALF.fullmatch(words[1]):
         raise Refusal("say whose box, for which key, and with whom: `commons box give <member id> <public half> <other keeper>`")
     whose, half, other = Member(words[0]).id, words[1], Member(words[2]).id
-    box, name = Box(member), "+".join(sorted((member.id, other)))
-    part = Path(file).expanduser() if file else member.copy / "boxes" / whose / "spare" / name / f"{member.id}.age"
-    partners = {k for pair in pairs_in(member.copy) if member.id in pair for k in pair} - {member.id}
-    if not part.is_file() and partners and other not in partners:
-        raise Refusal(f"{other} is not your partner: boxes/pairs pairs you with {', '.join(sorted(partners))}")
-    if not part.is_file():
-        raise Refusal(f"{part} is not there. If your copy stands still, have the file sent to you and name it: `--half <file>`")
-    print(f"{NOT_BY_WORD}\nThe public half: {half}")
+    box, pair = Box(member), "+".join(sorted((member.id, other)))
+    part = Path(file).expanduser() if file else member.copy / "boxes" / whose / "spare" / pair / f"{member.id}.age"
     with box.held():
         box.secret_half("keeper")
-        out = box.dir / "given" / f"{whose}.{name}.{member.id}.{secrets.token_hex(4)}.age"
-        whole(out, age("-r", half, give=age("-d", "-i", str(box.dir / "keeper"), give=part.read_bytes())), box.dir)
+        kept, another = box.kept_half(whose, pair, part)
+        print(f"{NOT_BY_WORD}\nThe public half: {half}")
+        first = (box.dir / "kept" / f"{whose}.{pair}.age").stat().st_mtime
+        print(f"Your half was first seen here at {stamp(first)}, {age_of(first)}. If that was after the machine was gone, anybody may have laid it: say so to whoever looks after it.")
+        if another:
+            print(f"{part} now holds another half; the one first seen is given. Only if {whose} made its box anew, move the first one away, out of {box.dir / 'kept'}.")
+        out = box.dir / "given" / f"{whose}.{pair}.{member.id}.{secrets.token_hex(4)}.age"
+        whole(out, age("-r", half, give=json.dumps(kept).encode()), box.dir)
     print(f"If that is so, send this file, as a file, to whoever asked; it opens nothing without the other half:\n{out}")
+
+
+def read_public(key: Path) -> str:
+    return age("-y", give=key.read_bytes(), program="age-keygen").decode().strip()
 
 
 def taken_out(words: list[str], option: str) -> tuple[list[str], str | None]:
@@ -1162,13 +1210,15 @@ def box_back(own: str | None, words: list[str]) -> int:
         key = box.dir / "key"
         if parts:
             box.secret_half("ask")
-            one, two = (age("-d", "-i", str(box.dir / "ask"), give=Path(part).expanduser().read_bytes()) for part in parts)
+            one, two = (box.half_in(Path(part).expanduser().read_bytes(), "ask", whose.id) for part in parts)
             key = Path(scratch) / "key"
-            write_private(key, (joined(one, two) if len(one) == len(two) else b"").decode("latin-1") + "\n")
+            write_private(key, joined(*(bytes.fromhex(half["part"]) for half in (one, two))).decode("latin-1") + "\n")
             try:
-                age("-y", give=key.read_bytes(), program="age-keygen")
+                fits = one["pair"] == two["pair"] and one["key"] == two["key"] == read_public(key)
             except Refusal:
-                raise Refusal("the two files do not belong together: they have to come from the two keepers of one pair, and both for this key") from None
+                fits = False
+            if not fits:
+                raise Refusal("the two files do not belong together: they have to come from the two keepers of one pair, and both for this key")
         else:
             box.secret_half("key")
         failed = opened(files, key, Path(scratch))
@@ -1212,7 +1262,7 @@ def box_back(own: str | None, words: list[str]) -> int:
 
 
 BOX_COMMANDS = {
-    "add": box_add, "drop": box_drop, "check": box_check, "keep": box_keep, "trust": box_trust,
+    "add": box_add, "drop": box_drop, "check": box_check, "spare": box_spare, "keep": box_keep,
     "ask": box_ask, "give": box_give, "back": box_back, "watch": box_watch,
 }
 

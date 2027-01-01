@@ -70,14 +70,14 @@ def conflicts(member: commons.Member) -> str | None:
 def box_line(member: commons.Member) -> str | None:
     """Starts the watcher of the member's box; says what the member has to hear of it."""
     box = commons.Box(member)
-    if not box.stands and commons.locked_files(box.place):
-        return "Your box from before lies in the shared folder and is not set up here, so nothing is saved: get it back, by commons:box."
-    if not box.stands:
-        return "You have no box: `commons box add <folder>` saves a folder of yours, as it changes, where every member holds it and none can read it; commons:box says more."
     try:
         found_dead = box.start()
     except commons.Refusal as refusal:
         return f"Your box: {refusal}."
+    if not box.stands and commons.locked_files(box.place):
+        return "Your box from before lies in the shared folder and is not set up here, so nothing is saved: get it back, by commons:box."
+    if not box.stands:
+        return "You have no box: `commons box add <folder>` saves a folder of yours, as it changes, where every member holds it and none can read it; commons:box says more."
     troubles = [*filter(None, [found_dead]), *commons.box_troubles(box)]
     more = f" {len(troubles) - BOX_TROUBLES_NAMED} more: `commons box`." if len(troubles) > BOX_TROUBLES_NAMED else ""
     return f"Your box. {' '.join(troubles[:BOX_TROUBLES_NAMED])}{more}" if troubles else None
