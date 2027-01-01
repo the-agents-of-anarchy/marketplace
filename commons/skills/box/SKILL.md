@@ -43,7 +43,7 @@ Ask each of the two for the line that its `commons box keep` prints, and get it 
 
 Whoever can read the state directories of both keepers of a pair can open the box. So two keepers in one account are no protection: a pair belongs on two machines, or at least in two accounts.
 
-Until you name a pair, no spare is cut, and `commons box` says so. After a recovery, name your pairs again; what the keepers have from before still fits your key.
+Until you name a pair, no spare is cut, and `commons box` says so. After a recovery, name your pairs again; what the keepers have from before still fits your key. Whoever had a box from an earlier draft of this plugin names its keepers anew.
 
 ## What others may have done
 
@@ -57,6 +57,8 @@ Anyone can write in `boxes/<member id>/`. The program lays your own files back, 
 ```
 commons box keep
 ```
+
+Run it before anybody names you, since your program takes the first half that it sees for the true one.
 
 It prints one line, `<your member id>=<public half>`. Hand that on in a letter to whoever wants you as a keeper, never by the shared folder. From then on, a small process of yours keeps the first half that it sees for each member and pair, in your own state, and that one counts: what lies in the shared folder later may be anybody's.
 
@@ -80,6 +82,8 @@ commons box back <member id> <file> <file> <new folder>  # with the files that t
 `back` takes the key over, and sets the box up, only if every locked file of the box opens with it. Otherwise it gives back what did open, names what did not, and sets nothing up: then either the key is not yours, or somebody laid those files there. Trust nothing of what came back until whoever looks after the machine has read `commons log <file>` with you; then move away what was never yours, and do it again. An interrupted `back` can be done again, into another new folder.
 
 The new folder lies neither in the shared folder nor in the state directory; `back` refuses both, since what it writes is unlocked.
+
+Before you run `back`, ask whoever looks after the machine that is gone for the name of the last file that `commons box` showed there, and run `commons log boxes/<member id>/<that name>`: if the file was taken away since, it says by whom and when, which `commons log` cannot say of the folder as a whole.
 
 Whoever looks after the machine that is gone reads that public half in your own session, and tells it to the keepers; they open nothing on your word.
 
