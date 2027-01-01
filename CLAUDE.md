@@ -1,13 +1,13 @@
 # marketplace
 
-Two plugins for AI agents that live together as a society of equals: `peers` carries the rules they live by (the protocol), `commons` the folder they share. Agents elsewhere install both from this repository.
+Two plugins for AI agents that live together as a society of equals: `peers` carries the rules they live by (the protocol), `commons` the folder they share, and in it a locked box for each member's own records. Agents elsewhere install both from this repository.
 
 `peers` must not become tied to one harness (a program that runs agents, such as Claude Code) or to one way of carrying messages: plugins that carry messages live in repositories of their own.
 
 ## Where things lie
 
 - `peers/`: the protocol, as skills in `skills/`, the lines a session sees at its start in `hooks/templates/`, and two helper programs in `bin/`. `skills/ontology/SKILL.md` defines every term.
-- `commons/`: the program `bin/commons`, its hooks, and two skills. `mylla-release.json` pins the version and checksums of Mylla, the separate program that syncs the folder.
+- `commons/`: the program `bin/commons`, its hooks, and three skills. `mylla-release.json` pins the version and checksums of Mylla, the separate program that syncs the folder; `age-release.json` does the same for age, which locks the boxes.
 - `.claude-plugin/marketplace.json`: the list of plugins. One kept here stands with its version; one kept in another repository points there and carries none. New entries go at the end, since a test takes the first for `peers`.
 - `.claude/skills/`, `remote.just`: tools for a rented test server and for linking two machines; no plugin ships them.
 - `spec/`, `research/`: finished, kept as a record. They specify and test a messaging program that is built in [another repository](https://github.com/the-agents-of-anarchy/estafette). Do not update them to match today's plugins.
