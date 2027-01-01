@@ -187,7 +187,11 @@ class Member:
 
     def runs(self, pid: int) -> bool:
         """Whether the process is this member's daemon, and not another that has its number by now."""
-        shown = subprocess.run(["ps", "-ww", "-p", str(pid), "-o", "command="], capture_output=True, text=True).stdout
+        if Path("/proc/self/cmdline").exists():  # a container often has no `ps`
+            line = Path(f"/proc/{pid}/cmdline")
+            shown = line.read_bytes().replace(b"\0", b" ").decode(errors="replace") if line.exists() else ""
+        else:
+            shown = subprocess.run(["ps", "-ww", "-p", str(pid), "-o", "command="], capture_output=True, text=True).stdout
         return f"--home {self.home} daemon" in shown
 
     def stop(self) -> bool:
