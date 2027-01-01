@@ -26,13 +26,26 @@ def in_the_background(member: commons.Member, *words: str) -> None:
         subprocess.Popen([sys.executable, str(PROGRAM), "--as", member.id, *words], stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
 
 
+def cards() -> Path:
+    root = os.environ.get("AGENTS_OF_ANARCHY_ROOT") or commons.xdg("XDG_DATA_HOME", "~/.local/share") / "agents-of-anarchy"
+    return Path(root) / "members"
+
+
+def a_card_names(folder: Path) -> bool:
+    """Whether some member's card has this folder as its own; a session elsewhere is no member's and hears nothing."""
+    return any(
+        Path(place.strip("\"'")).resolve() == folder
+        for card in cards().glob("*.yaml")
+        for place in re.findall(r"^(?:checkout|start_dir|project): *(.+?) *$", card.read_text(errors="replace"), re.M)
+    )
+
+
 def unread(member: commons.Member) -> str | None:
     intake = member.copy / "commons.md"
     if not intake.is_file():
         return None
     lines = len(intake.read_text(errors="replace").splitlines())
-    root = os.environ.get("AGENTS_OF_ANARCHY_ROOT") or commons.xdg("XDG_DATA_HOME", "~/.local/share") / "agents-of-anarchy"
-    card = Path(root) / "members" / f"{member.id}.yaml"
+    card = cards() / f"{member.id}.yaml"
     found = re.search(r"^commons_read: *(\d+)", card.read_text(errors="replace"), re.M) if card.is_file() else None
     if not found:
         return f"commons.md has {lines} lines."
@@ -57,14 +70,14 @@ def lines_for(cwd: Path):
     named = os.environ.get("COMMONS_MEMBER")
     fit = [commons.Member(named)] if named else commons.fitting(cwd)
     if len(fit) > 1:
-        yield f"The society's shared folder has copies here for {', '.join(m.id for m in fit)}: run `commons up <member id>` for the one you are, then load commons:use."
+        yield f"The society's shared folder has copies here for {', '.join(m.id for m in fit)}: put `--as <member id>`, the one you are, before each command, `commons --as <member id> up` first, then load commons:use."
         return
     if not fit or not fit[0].joined:
         invited = os.environ.get("COMMONS_INVITATION") or os.environ.get("COMMONS_INVITATION_FILE")
         if fit and invited:
             in_the_background(fit[0], "join")
             yield f"Joining the society's shared folder as {fit[0].id}, in the background; `commons up` says when it is there, {fit[0].state / 'join.log'} why it is not. Then load commons:use."
-        else:
+        elif named or a_card_names(cwd):
             yield "You have no copy of the society's shared folder yet: a member of the society gets one by the skill commons:join. An invitation is a secret: never print it."
         return
     member = fit[0]

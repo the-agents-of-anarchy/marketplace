@@ -171,9 +171,26 @@ def test_an_invitation_may_be_handled_unread(hook, copy, command):
     assert ran.returncode == 0, ran.stderr
 
 
-def test_the_start_without_a_copy_names_the_join_in_one_line(start):
+@pytest.mark.parametrize("key", ["checkout", "start_dir", "project"])
+def test_a_member_without_a_copy_hears_of_the_join_in_one_line(start, account, key):
+    members = account.home / ".local/share/agents-of-anarchy/members"
+    members.mkdir(parents=True)
+    (members / "smith--one.yaml").write_text(f'member: smith--one\n{key}: "{account.work}"\n')
     (line,) = start()
     assert "commons:join" in line
+    (account.work / "deeper").mkdir()
+    assert start(account.work / "deeper") == []
+
+
+def test_a_member_named_by_the_environment_hears_of_the_join(start):
+    (line,) = start(COMMONS_MEMBER="smith--one")
+    assert "commons:join" in line
+
+
+def test_a_session_of_no_member_hears_nothing(start, account):
+    assert start() == []
+    card(account, 1)
+    assert start() == []
 
 
 def card(account, read):
@@ -204,7 +221,7 @@ def test_a_member_with_nothing_waiting_gets_one_line(start, account):
 def test_several_members_of_one_folder_are_listed_with_the_command(start, account):
     account.join(), account.join("smith--two")
     (line,) = start()
-    assert "smith--one, smith--two" in line and "commons up <member id>" in line
+    assert "smith--one, smith--two" in line and "`--as <member id>`" in line
     assert "as smith--two" in start(COMMONS_MEMBER="smith--two")[0]
 
 
