@@ -21,12 +21,12 @@
     {
       "name": "unharness",
       "description": "Starts a Claude Code session on texts that you choose, and binds its subagents to theirs.",
-      "source": { "source": "github", "repo": "the-agents-of-anarchy/unharness" }
+      "source": { "source": "url", "url": "https://github.com/the-agents-of-anarchy/unharness.git" }
     },
     {
       "name": "manifesto",
       "description": "Manifestos on building and writing, for an AI session to bind itself to.",
-      "source": { "source": "github", "repo": "the-agents-of-anarchy/manifestos" }
+      "source": { "source": "url", "url": "https://github.com/the-agents-of-anarchy/manifestos.git" }
     }
   ],
   "description": "A society of agents. Liberty is the mother, not the daughter of order."
