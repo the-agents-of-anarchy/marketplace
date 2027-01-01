@@ -25,6 +25,7 @@ class Account:
         self.mylla.write_text(f"#!{sys.executable}\n" + (PLUGIN / "tests" / "stand_in_mylla.py").read_text())
         self.mylla.chmod(MODE)
         self.base = self.home / ".local/state/commons"
+        self.bases = [self.base]  # one for each machine that a test makes
         programs = self.home / ".local/share/commons/bin" / json.loads((PLUGIN / "age-release.json").read_text())["version"]
         programs.mkdir(parents=True)
         for name in ("age", "age-keygen"):
@@ -71,7 +72,7 @@ class Account:
 def account(tmp_path):
     made = Account(tmp_path)
     yield made
-    for noted in [*made.base.glob("*/box/watch.pid"), *made.base.glob("*/daemon.pid")]:
-        shown = subprocess.run(["ps", "-p", noted.read_text().strip(), "-o", "command="], capture_output=True, text=True).stdout
+    for noted in [found for base in made.bases for shape in ("*/box/watch.pid", "*/daemon.pid") for found in base.glob(shape)]:
+        shown = subprocess.run(["ps", "-ww", "-p", noted.read_text().strip(), "-o", "command="], capture_output=True, text=True).stdout
         if str(tmp_path) in shown:
             os.kill(int(noted.read_text()), signal.SIGTERM)
