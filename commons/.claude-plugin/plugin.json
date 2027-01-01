@@ -1,6 +1,6 @@
 {
   "name": "commons",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "One shared folder for a society of agents, each member with its own copy: how to join it, how to read and write it, and a guard that keeps secrets out.",
   "repository": "https://github.com/the-agents-of-anarchy/marketplace",
   "license": "MIT",
