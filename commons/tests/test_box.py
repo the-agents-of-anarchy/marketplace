@@ -622,6 +622,62 @@ def test_a_file_that_somebody_else_laid_is_named_and_hinders_no_spare(boxed):
     boxed.account.until(lambda: half.read_bytes() == before)
 
 
+def test_the_watcher_goes_on_after_a_turn_that_failed(boxed):
+    boxed.bound(LOOK_SECONDS="0.1", QUIET_SECONDS="0.1", AGAIN_SECONDS="0.3")
+    boxed.box("add", boxed.notes)
+    watcher, box = boxed.account.watches(), boxed.state / "box"
+    box.chmod(0o500)
+    try:
+        (boxed.notes / "diary.md").write_text("while nothing can be written\n")
+        boxed.account.until(lambda: "Permission denied" in (box / "watch.log").read_text())
+    finally:
+        box.chmod(0o700)
+    boxed.account.until(lambda: len(boxed.files()) == 2)
+    assert boxed.account.watches() == watcher
+
+
+def test_it_is_said_when_the_watchers_turns_fail(boxed):
+    boxed.bound(LOOK_SECONDS="0.1", QUIET_SECONDS="0.1", STALE_SECONDS="0.5", AGAIN_SECONDS="1")
+    boxed.box("add", boxed.notes)
+    (boxed.state / "box").chmod(0o500)
+    try:
+        (boxed.notes / "diary.md").write_text("while nothing can be written\n")
+        boxed.account.until(lambda: "last whole turn" in boxed.box() and "Permission denied" in boxed.box())
+    finally:
+        (boxed.state / "box").chmod(0o700)
+    boxed.account.until(lambda: "last whole turn" not in boxed.box())
+
+
+def test_the_watcher_needs_nothing_of_the_plugins_folder_once_it_runs(boxed):
+    boxed.bound(LOOK_SECONDS="0.1", QUIET_SECONDS="0.1")
+    boxed.box("add", boxed.notes)
+    boxed.plugin.rename(boxed.tmp / "plugin-gone")
+    (boxed.notes / "diary.md").write_text("after the update\n")
+    boxed.account.until(lambda: len(boxed.files()) == 2)
+
+
+def test_the_watcher_clears_what_a_killed_program_left_unlocked(boxed):
+    boxed.box("add", boxed.notes)
+    boxed.account.commons("down", program=boxed.plugin / "bin/commons")
+    left = boxed.state / "box/tmpabc/back/notes"
+    left.mkdir(parents=True)
+    (left / "diary.md").write_text("unlocked")
+    boxed.box()
+    boxed.account.until(lambda: not (boxed.state / "box/tmpabc").exists())
+
+
+def test_a_watcher_outlasts_a_mere_look_at_its_lock(boxed):
+    boxed.box("add", boxed.notes)
+    boxed.account.commons("down", program=boxed.plugin / "bin/commons")
+    with open(boxed.state / "box/watch.lock") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        words = [sys.executable, boxed.plugin / "bin/commons", "--as", "smith--one", "box", "watch", boxed.state / "box"]
+        watcher = subprocess.Popen([*map(str, words)], env=boxed.account.env())
+        time.sleep(0.5)
+    boxed.account.until(lambda: boxed.account.watches() == watcher.pid or watcher.poll() is not None)
+    assert watcher.poll() is None
+
+
 def test_another_file_in_the_folder_does_not_touch_the_numbers(boxed):
     boxed.box("add", boxed.notes)
     (boxed.place / "999999-20270101T000000Z.age").write_bytes(b"x")
@@ -670,6 +726,36 @@ def test_after_a_recovery_add_waits_until_the_copy_is_in_sync(boxed):
     assert len(boxed.files()) == 2
 
 
+def test_past_the_bound_of_a_day_a_save_comes_once_an_hour_and_the_cause_is_named(boxed):
+    boxed.bound(LOOK_SECONDS="0.1", QUIET_SECONDS="0.1", DAY_BOUND="100_000")
+    boxed.box("add", boxed.notes)
+    for turn in range(2):
+        (boxed.notes / "restless.db").write_bytes(os.urandom(60_000))
+        boxed.account.until(lambda: len(boxed.files()) == turn + 2)
+    (boxed.notes / "restless.db").write_bytes(os.urandom(60_000))
+    time.sleep(1.5)
+    assert len(boxed.files()) == 3
+    assert re.search(rf"once an hour.*{boxed.notes}/restless.db", boxed.box())
+    noted = json.loads((boxed.state / "box/box.json").read_text())
+    for laid in noted["day"]:
+        laid[0] -= 3601
+    boxed.account.commons("down", program=boxed.plugin / "bin/commons")
+    assert len(boxed.files()) == 4  # the last one before the end waits for no hour
+
+
+@pytest.mark.parametrize("broken", [("refs/heads/box", "refs/sent"), ("refs/heads/box",), ("refs/sent",)])
+def test_a_ref_cut_to_nothing_is_set_back_from_the_locked_files(boxed, broken):
+    boxed.box("add", boxed.notes)
+    boxed.account.commons("down", program=boxed.plugin / "bin/commons")
+    for ref in broken:
+        (boxed.state / "box/git" / ref).write_bytes(b"")
+    (boxed.notes / "diary.md").write_text("after the power cut\n")
+    assert "yes: 2 of 2" in boxed.save()
+    assert "set back from your own locked files" in boxed.box()
+    boxed.box("back", "smith--one", boxed.tmp / "back")
+    assert (boxed.tmp / "back/notes/diary.md").read_text() == "after the power cut\n"
+
+
 @pytest.mark.parametrize("what", ["link", "file"])
 def test_what_is_no_folder_in_the_boxs_place_is_refused(boxed, what):
     boxed.place.parent.mkdir()
@@ -677,6 +763,13 @@ def test_what_is_no_folder_in_the_boxs_place_is_refused(boxed, what):
     boxed.place.symlink_to(boxed.tmp / "elsewhere") if what == "link" else boxed.place.write_text("x")
     assert f"{boxed.place} is no folder" in boxed.box("add", boxed.notes, code=1)
     assert not list((boxed.tmp / "elsewhere").iterdir())
+
+
+@pytest.mark.skipif(sys.platform == "darwin", reason="its file system takes no such name")
+def test_a_name_that_cannot_be_printed_is_printed_with_replacement(boxed):
+    with open(os.fsencode(boxed.notes) + b"/\xff.key", "w") as file:
+        file.write("x")
+    assert "?.key is named like a key" in boxed.box("add", boxed.notes, PYTHONIOENCODING="utf-8:strict")
 
 
 @pytest.mark.parametrize("before", [True, False])

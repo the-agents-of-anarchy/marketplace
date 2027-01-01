@@ -113,6 +113,7 @@ def lines_for(cwd: Path):
 
 
 def main() -> None:
+    sys.stdout.reconfigure(errors="replace")
     try:
         given = json.load(sys.stdin)
     except ValueError:

@@ -82,9 +82,11 @@ LONGEST_SECONDS = 60
 TIDY_SECONDS = 60
 AGAIN_SECONDS = 300  # after a save that failed
 SYNC_SECONDS = 60
+STALE_SECONDS = 180  # without a whole turn of the watcher, before it is said
 FILE_BOUND = 2 << 20
 BOX_BOUND = 20 << 20  # locked
 PLAIN_BOUND = 200 << 20  # so that nobody's whole disk is packed only to be refused
+DAY_BOUND = 20 << 20  # laid in 24 hours; past it a save comes once an hour
 HALF_BOUND = 4 << 10
 FILES_BOUND = 300
 DAYS_BOUND = 30
@@ -125,6 +127,7 @@ def target() -> str:
     return f"{machine}-{'apple-darwin' if sys.platform == 'darwin' else 'unknown-linux-musl'}"
 
 
+@functools.lru_cache(maxsize=None)  # an update may take the plugin's folder away while the watcher runs
 def release_of(name: str) -> tuple[dict, list[str], Path]:
     """What the plugin pins of a program: the release, the files it takes from it, and the folder where they lie."""
     release = json.loads((PLUGIN / f"{name}-release.json").read_text())
@@ -453,12 +456,13 @@ class Box:
         self.place = member.copy / "boxes" / member.id
         self.seen: dict[str, tuple] = {}  # what the files were like when they were last read
         self.halves: dict[Path, tuple] = {}  # the same of the halves that others lay for this keeper, and what is to be said of each
+        self.most = (0, "")  # the largest file of the last commit
 
     # what it knows
     def noted(self) -> dict:
         kept = self.dir / "box.json"
         fresh = {"folders": {}, "waiting": {}, "left": {}, "laid": {}, "healed": [], "pairs": {}, "cut": {},
-                 "others": {}, "strange": [], "problems": {}}
+                 "others": {}, "strange": [], "day": [], "mended": "", "problems": {}}
         return fresh | (json.loads(kept.read_text()) if kept.is_file() else {})
 
     @contextlib.contextmanager
@@ -547,11 +551,29 @@ class Box:
     def commit_of(self, ref: str) -> str:
         return git(self.git, "rev-parse", "-q", "--verify", ref, may_fail=True).decode().strip()
 
+    def mend(self, noted: dict) -> None:
+        """A power cut can leave a ref empty, which to git is as good as none: then the repository is made anew from the own locked files."""
+        own = locked_files(self.files)
+        refs = [read(ref) for ref in (self.git / "refs").rglob("*") if ref.is_file()]
+        needed = [ref for ref in (BOX, SENT) if (self.git / ref).exists() or (own and ref == BOX)]
+        if all(re.fullmatch(r"[0-9a-f]{40}", ref) for ref in refs) and all(self.commit_of(f"{ref}^{{commit}}") for ref in needed):
+            return
+        aside = self.dir / f"git-broken-{stamp(time.time())}"
+        with tempfile.TemporaryDirectory(dir=self.dir) as scratch:
+            failed = opened(own, self.dir / "key", Path(scratch))
+            os.rename(self.git, aside)
+            os.replace(Path(scratch) / "git", self.git)
+        if self.commit_of(BOX) and not failed:  # else the next file is a full one
+            git(self.git, "update-ref", SENT, BOX)
+        self.seen = {}
+        noted["mended"] = f"The repository of your box was broken, and was set back from your own locked files at {stamp(time.time())}; the broken one lies in {aside}, and nothing needs it unless you seek older states: move it away to end this line."
+
     def take_in(self, noted: dict) -> None:
         """Makes one commit of what changed in the folders, if anything did."""
         folders = noted["folders"]
         if not self.git.is_dir():
             git(self.git, "init", "-q", "--bare", "--template=")
+        self.mend(noted)
         found, shut = self.look(folders)
         left = dict(shut)
         for path, seen in found.items():
@@ -603,6 +625,8 @@ class Box:
 
     def commit(self, parent: str, said: dict, gone: list[str], changed: list[str], found: dict, folders: dict, left: dict) -> None:
         """Streams the files into git. What is checked for secrets is what goes in, since each file is read once."""
+        self.most = max(((found[path][1], real_path(folders, path)) for path in changed), default=(0, "a history"))
+
         def data(content: bytes) -> bytes:
             return b"data %d\n%s\n" % (len(content), content)
 
@@ -657,8 +681,17 @@ class Box:
         number = number_of(own[-1]) + 1 if own else 1  # what lies in the shared folder may be anybody's
         whole(self.files / f"{number:06d}-{stamp(time.time())}{'-full' if full else ''}.age", locked, self.dir)
         git(self.git, "update-ref", SENT, self.commit_of(BOX))
+        noted["day"].append([time.time(), len(locked), *self.most])
         if full:
             git(self.git, "repack", "-a", "-d", "-q")
+
+    def laid_today(self, noted: dict) -> int:
+        noted["day"] = [one for one in noted["day"] if 0 <= time.time() - one[0] < 86400]
+        return sum(one[1] for one in noted["day"])
+
+    def rests(self, noted: dict) -> bool:
+        """Whether so much was laid in a day that the next save waits until the last one is an hour old."""
+        return self.laid_today(noted) >= DAY_BOUND and time.time() - noted["day"][-1][0] < 3600
 
     def locked(self, wanted: list[str]) -> bytes:
         bundle = git(self.git, "bundle", "create", "-q", "-", "--stdin", give="".join(f"{w}\n" for w in wanted).encode())
@@ -966,25 +999,36 @@ def box_watch(own: str | None, words: list[str]) -> None:
     """Runs until it is ended; `commons up` starts it. Looks at sizes and times alone, and saves once they have been quiet."""
     member = me(own)
     box = Box(member)
-    lock = open(box.dir / "watch.lock", "w")
-    try:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError:
-        return
+    release_of("age"), release_of("mylla")
+    lock, until = open(box.dir / "watch.lock", "w"), time.monotonic() + 1
+    while True:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            break
+        except BlockingIOError:  # another watcher, or one that only looks whether there is any
+            if time.monotonic() > until:
+                return
+            time.sleep(0.02)
     write_private(box.dir / "watch.pid", f"{os.getpid()}\n")
     woken, wake = os.pipe()
     signal.signal(signal.SIGTERM, lambda *_: os.write(wake, b"x"))
 
+    told: dict[str, str] = {}  # the problems of this process, since on a full disk they cannot be noted
+
     def done(noted: dict, step) -> bool:
         try:
             step(noted)
-            noted["problems"].pop(step.__name__, None)
+            for problems in (told, noted["problems"]):
+                problems.pop(step.__name__, None)
             return True
         except (Refusal, OSError) as error:
-            noted["problems"][step.__name__] = str(error)
+            told[step.__name__] = noted["problems"][step.__name__] = str(error)
             return False
 
-    last, changed, since, tidied, not_before, ended = None, 0.0, None, -TIDY_SECONDS, 0.0, False
+    with box.held():
+        for left in box.dir.glob("tmp*"):  # unlocked, by a program that was killed
+            shutil.rmtree(left, ignore_errors=True)
+    last, changed, since, tidied, not_before, ended, failed = None, 0.0, None, -TIDY_SECONDS, 0.0, False, ""
     while True:
         try:  # the state may have been set aside, or moved and made anew
             if not os.path.samestat(os.stat(box.dir / "watch.lock"), os.fstat(lock.fileno())):
@@ -992,27 +1036,36 @@ def box_watch(own: str | None, words: list[str]) -> None:
         except FileNotFoundError:
             return
         now = time.monotonic()
-        os.utime(box.dir / "watch.pid")
-        with box.held() as noted:
-            if box.stands:
-                looked = (box.look(noted["folders"]), box.refs_look(noted["folders"]))
-                if looked != last:
-                    last, changed, since = looked, now, now if since is None else since
-                quiet = since is not None and (now - changed >= QUIET_SECONDS or now - since >= LONGEST_SECONDS)
-                if (quiet and now >= not_before) or (ended and since is not None):
-                    if done(noted, box.save):
-                        since = None
-                    else:
-                        not_before = now + AGAIN_SECONDS
-                if now - tidied >= TIDY_SECONDS:
-                    tidied = now
-                    done(noted, box.cut_spares)
-                    done(noted, box.clear)
-                done(noted, box.lay)
-            if box.keeps:
-                done(noted, box.keep_halves)
+        try:
+            with box.held() as noted:
+                noted["problems"] |= told
+                if box.stands:
+                    looked = (box.look(noted["folders"]), box.refs_look(noted["folders"]))
+                    if looked != last:
+                        last, changed, since = looked, now, now if since is None else since
+                    quiet = since is not None and (now - changed >= QUIET_SECONDS or now - since >= LONGEST_SECONDS)
+                    if (quiet and now >= not_before and not box.rests(noted)) or (ended and since is not None):
+                        if done(noted, box.save):
+                            since = None
+                        else:
+                            not_before = now + AGAIN_SECONDS
+                    if now - tidied >= TIDY_SECONDS:
+                        tidied = now
+                        done(noted, box.cut_spares)
+                        done(noted, box.clear)
+                    done(noted, box.lay)
+                if box.keeps:
+                    done(noted, box.keep_halves)
+            os.utime(box.dir / "watch.pid")
+            failed = ""
+        except (OSError, Refusal) as error:  # a full disk, say; the next turn tries again
+            if str(error) != failed:
+                failed = str(error)
+                with contextlib.suppress(OSError):
+                    print(f"{stamp(time.time())} a turn failed: {failed}", file=sys.stderr, flush=True)
         if ended:
-            (box.dir / "watch.pid").unlink()
+            if not failed:
+                (box.dir / "watch.pid").unlink()
             return
         ended = bool(select.select([woken], [], [], LOOK_SECONDS)[0])
 
@@ -1057,7 +1110,7 @@ def box_troubles(box: Box) -> list[str]:
 
 
 def box_warnings(box: Box, noted: dict) -> list[str]:
-    """What others do in the box's place."""
+    """What others do in the box's place, and what slows its saves down."""
     lines = []
     another, shut = (", ".join([name for name, (_, what) in noted["others"].items() if what == kind][-LEFT_NAMED:]) for kind in ("another", "shut"))
     if another:
@@ -1065,6 +1118,13 @@ def box_warnings(box: Box, noted: dict) -> list[str]:
                      f"by `commons down` there, take what you need of its states, by `commons box back`, and delete those files of it.")
     if shut:
         lines.append(f"In {box.place} lie files that were not written here and that your key does not open: {shut}. A recovery sets nothing up while they lie there; `commons log <file>` says who laid one.")
+    laid = box.laid_today(noted)
+    if laid >= DAY_BOUND:
+        by: dict[str, list] = {}
+        for _, _, most, path_ in noted["day"]:
+            by.setdefault(path_, []).append(most)
+        cause = max(by, key=lambda path_: sum(by[path_]))
+        lines.append(f"{size(laid)} were laid within a day, so a save comes at most once an hour; the cause is {cause}, {size(sum(by[cause]))} in {len(by[cause])} saves.")
     return lines
 
 
@@ -1084,6 +1144,14 @@ def box_reach(box: Box) -> str:
     return f"Its states go back to {stamp(int(roots[-1]))}{here}."
 
 
+def box_stale(box: Box) -> str:
+    last = (box.dir / "watch.pid").stat().st_mtime
+    if time.time() - last <= STALE_SECONDS:
+        return ""
+    why = read(box.dir / "watch.log").rpartition("\n")[2] or f"it could not even write down why; {size(shutil.disk_usage(box.dir).free)} are free on that disk"
+    return f"The watcher's last whole turn was {age_of(last)}, at {stamp(last)}: {why}."
+
+
 def box_show(own: str | None, words: list[str]) -> None:
     box = box_of(own)
     found_dead = box.start()
@@ -1092,7 +1160,7 @@ def box_show(own: str | None, words: list[str]) -> None:
     print(f"{box.member.id}: {len(files)} locked file{'s' if len(files) != 1 else ''}, {size(sum(f.stat().st_size for f in files))}; {saved}")
     for name, folder in noted["folders"].items():
         print(f"  {name}: {folder}")
-    for line in filter(None, (found_dead, *box_troubles(box), box_spares(box), box_reach(box))):
+    for line in filter(None, (found_dead, box_stale(box), *box_troubles(box), noted["mended"] if any(box.dir.glob("git-broken-*")) else "", box_spares(box), box_reach(box))):
         print(line)
     if noted["healed"]:
         name, when = noted["healed"][-1]
@@ -1476,6 +1544,7 @@ def main(words: list[str]) -> int:
         print(__doc__, file=sys.stderr if words[:1] not in (["help"], ["--help"], ["-h"]) else sys.stdout)
         return 0 if words[:1] in (["help"], ["--help"], ["-h"]) else 2
     os.umask(0o077)
+    sys.stdout.reconfigure(errors="replace")  # a file's name may be one that this terminal cannot print
     try:
         if words[0] in PAGE_COMMANDS:
             return of_a_page(words[0], own, words[1:])
