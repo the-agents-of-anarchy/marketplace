@@ -5,6 +5,7 @@ import shutil
 import signal
 import stat
 import subprocess
+import time
 
 import pytest
 
@@ -65,6 +66,10 @@ class Boxed:
 
     def given(self, keeper, other, public):
         return self.box("give", "smith--one", public, other, member=keeper).splitlines()[-1]
+
+
+def wait_past(boxed, stamp):
+    boxed.account.until(lambda: time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()) > stamp)
 
 
 @pytest.fixture
@@ -148,7 +153,7 @@ def test_everything_comes_back_as_it_was_and_as_it_was_before(boxed):
 def test_an_older_state_comes_back_by_its_stamp(boxed):
     boxed.box("add", boxed.notes)
     stamp = boxed.files()[0][7:23]
-    boxed.account.until(lambda: subprocess.run(["date", "-u", "+%Y%m%dT%H%M%SZ"], capture_output=True, text=True).stdout.strip() > stamp)
+    wait_past(boxed, stamp)
     (boxed.notes / "diary.md").write_text("changed\n")
     boxed.save()
     boxed.box("back", "smith--one", boxed.tmp / "old", "--at", stamp)
@@ -197,7 +202,7 @@ def test_a_folder_that_is_gone_or_dropped_loses_nothing(boxed):
     boxed.box("add", boxed.notes, other)
     boxed.notes.rename(boxed.tmp / "moved")
     (other / "page.md").write_text("y")
-    boxed.save()
+    boxed.box("check", code=1)
     assert f"{boxed.notes} is not there" in boxed.box()
     boxed.box("back", "smith--one", boxed.tmp / "back")
     assert (boxed.tmp / "back/notes/diary.md").exists() and (boxed.tmp / "back/notes-2/page.md").read_text() == "y"
@@ -268,6 +273,113 @@ def test_two_keepers_together_open_a_box_on_a_new_machine_and_it_goes_on_there(b
     assert "yes: 2 of 2 locked files" in boxed.save()
 
 
+def four_folders(boxed):
+    """`notes`, another `notes`, and a repository with a second one further down."""
+    other, records = boxed.tmp / "other/notes", boxed.tmp / "records"
+    for folder in (other, records / "inner"):
+        folder.mkdir(parents=True)
+    (other / "page.md").write_text("the other notes\n")
+    for folder in (records / "inner", records):
+        (folder / "log.md").write_text("one\n")
+        for words in (("init", "-q", "-b", "trunk"), ("add", "log.md"), ("commit", "-qm", "one")):
+            subprocess.run(["git", "-c", "user.name=x", "-c", "user.email=x", *words], cwd=folder, check=True, capture_output=True)
+    return boxed.notes, other, records, records / "inner"
+
+
+@pytest.mark.parametrize("by", ["keepers", "own key"])
+def test_after_a_recovery_each_folder_is_named_until_it_is_added_or_dropped(boxed, by):
+    boxed.keepers(("keeper-a", "keeper-b"))
+    boxed.box("add", *four_folders(boxed))
+    stamp = boxed.files()[0][7:23]
+    wait_past(boxed, stamp)
+    (boxed.notes / "diary.md").write_text("changed\n")
+    boxed.save()
+    boxed.lose_the_state()
+    if by == "keepers":
+        public = boxed.box("ask", "smith--one").splitlines()[0]
+        halves = [boxed.given("keeper-a", "keeper-b", public), boxed.given("keeper-b", "keeper-a", public)]
+    else:
+        (boxed.state / "box").mkdir()
+        shutil.copy(boxed.tmp / "gone/key", boxed.state / "box/key")
+        assert "`commons box back smith--one <new folder>`" in boxed.box("add", boxed.notes, code=1)
+        halves = []
+    back = boxed.tmp / "back"
+    boxed.box("back", "smith--one", *halves, back)
+    for folder in ("notes", "other", "records"):  # the places on the new machine
+        shutil.move(boxed.tmp / folder, boxed.tmp / "before" / folder)
+    places = {"notes": "new/notes", "notes-2": "new/other/notes", "records": "new/records", "inner": "new/records-inner"}
+    for name, place in places.items():
+        (boxed.tmp / place).parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(back / name, boxed.tmp / place)
+
+    said = boxed.box("add", boxed.tmp / places["notes-2"])
+    assert f"notes-2: {boxed.tmp / places['notes-2']}" in said
+    waiting = next(line for line in said.splitlines() if line.startswith("Not saved here"))
+    assert all(name in waiting for name in ("inner", "notes (", "records")) and "notes-2" not in waiting
+    assert "Not saved here" in boxed.box("check", code=1)
+    boxed.box("add", boxed.tmp / places["notes"], boxed.tmp / places["records"])
+    boxed.box("back", "smith--one", boxed.tmp / "again")
+    assert sorted(os.listdir(boxed.tmp / "again")) == ["inner", "notes", "notes-2", "records"]
+    assert (boxed.tmp / "again/inner/.git").is_dir()  # what waits keeps its last state
+    assert (boxed.tmp / "again/notes/diary.md").read_text() == "changed\n"
+    boxed.box("drop", "inner")
+    assert "Not saved here" not in boxed.box() and "yes: " in boxed.save()
+    boxed.box("back", "smith--one", boxed.tmp / "old", "--at", stamp)
+    assert "first line" in (boxed.tmp / "old/notes/diary.md").read_text()
+
+
+def test_a_folder_that_suddenly_holds_no_file_keeps_its_last_state(boxed):
+    *_, records, _ = four_folders(boxed)
+    boxed.box("add", records)
+    for name in os.listdir(records):
+        shutil.move(records / name, boxed.tmp / f"moved-{name}")
+    assert f"{records} holds no file" in boxed.box("check", code=1)
+    assert f"{records} holds no file" in boxed.box()
+    boxed.box("back", "smith--one", boxed.tmp / "back")
+    assert (boxed.tmp / "back/records/log.md").exists() and (boxed.tmp / "back/records/.git").is_dir()
+
+
+def test_a_repository_further_down_and_a_link_that_leads_outside_are_named(boxed):
+    *_, records, inner = four_folders(boxed)
+    (records / "out").symlink_to(boxed.tmp / "other")
+    (records / "in").symlink_to("log.md")
+    said = boxed.box("add", records)
+    assert f"{inner}/.git is a history that is not in the box" in said and f"{records}/out leads outside" in said and f"{records}/in " not in said
+    assert "left out" in boxed.save()
+    said = boxed.box("add", inner, boxed.tmp / "other")
+    assert "a history that is not" not in said and "leads outside" not in said
+    boxed.box("back", "smith--one", boxed.tmp / "back")
+    assert (boxed.tmp / "back/inner/.git").is_dir() and os.readlink(boxed.tmp / "back/records/out") == str(boxed.tmp / "other")
+
+
+def test_a_time_in_the_future_is_refused_since_it_is_utc(boxed):
+    boxed.box("add", boxed.notes)
+    assert "UTC" in boxed.box("back", "smith--one", boxed.tmp / "back", "--at", "29990101", code=1)
+    assert not (boxed.tmp / "back").exists()
+
+
+def test_a_keeper_hears_what_to_check_and_who_its_partner_is(boxed):
+    boxed.keepers(("keeper-a", "keeper-b"))
+    boxed.member("keeper-c")
+    boxed.box("add", boxed.notes)
+    public = boxed.box("ask", "smith--one").splitlines()[0]
+    said = boxed.box("give", "smith--one", public, "keeper-b", member="keeper-a")
+    assert "that this public half is the one that asks" in said and public in said
+    assert "keeper-c is not your partner" in boxed.box("give", "smith--one", public, "keeper-c", member="keeper-a", code=1)
+
+
+def test_a_dead_watcher_is_started_and_it_is_said_since_when_nothing_was_saved(boxed):
+    boxed.bound(LOOK_SECONDS="0.1")
+    boxed.box("add", boxed.notes)
+    os.kill(boxed.account.watches(), signal.SIGKILL)
+    boxed.account.until(lambda: not boxed.account.watches())
+    os.utime(boxed.state / "box/watch.pid", (1_800_000_000, 1_800_000_000))
+    assert "20270115T080000Z" in boxed.box() and boxed.account.watches()
+    assert "20270115T080000Z" not in boxed.box()
+    boxed.account.commons("down", program=boxed.plugin / "bin/commons")
+    assert "Nothing was saved" not in boxed.account.commons("up", program=boxed.plugin / "bin/commons").stdout
+
+
 def test_one_half_alone_or_halves_of_two_pairs_open_nothing(boxed):
     boxed.keepers(("keeper-a", "keeper-b"), ("keeper-a", "keeper-c"))
     boxed.box("add", boxed.notes)
@@ -277,7 +389,7 @@ def test_one_half_alone_or_halves_of_two_pairs_open_nothing(boxed):
     for pair in ((one, one), (one, other)):
         assert "do not belong together" in boxed.box("back", "smith--one", *pair, boxed.tmp / "back", code=1)
     assert not (boxed.tmp / "back").exists() and not (boxed.state / "box/key").exists()
-    assert "is not there" in boxed.box("give", "smith--one", public, "keeper-c", member="keeper-b", code=1)
+    assert "is not your partner" in boxed.box("give", "smith--one", public, "keeper-c", member="keeper-b", code=1)
 
 
 def test_a_keeper_whose_copy_lacks_its_half_gives_it_from_a_file(boxed):
@@ -335,7 +447,7 @@ def test_after_enough_files_a_full_one_replaces_them_and_older_states_stay(boxed
     boxed.bound(FILES_BOUND="2", LOOK_SECONDS="0.1", TIDY_SECONDS="0.2")
     boxed.box("add", boxed.notes)
     stamp = boxed.files()[0][7:23]
-    boxed.account.until(lambda: subprocess.run(["date", "-u", "+%Y%m%dT%H%M%SZ"], capture_output=True, text=True).stdout.strip() > stamp)
+    wait_past(boxed, stamp)
     for turn in range(3):
         (boxed.notes / "diary.md").write_text(f"turn {turn}\n")
         boxed.save()

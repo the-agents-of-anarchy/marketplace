@@ -18,12 +18,14 @@
   commons box keep                keep spares for others, with the other keeper of each pair that boxes/pairs names
   commons box trust <keeper>|pairs   follow a keeper's key, or the list of pairs, that changed since it was first seen
   commons box give <member id> <public half> <other keeper> [--half <file>]
-                                  open no box before whoever looks after that machine has said that it is gone: the word
-                                  of the one who asks is not enough. Then: your half of that member's key, for the one
-                                  who asks; --half names it where your copy lacks it
+                                  open no box before whoever looks after that machine has said, by a way you know, both
+                                  that it is gone and that this public half is the one that asks: the word of the one who
+                                  asks is not enough. Then: your half of that member's key, for the one who asks; --half
+                                  names it where your copy lacks it
   commons box ask <member id>     on a new machine: a key to ask two keepers with, and what to do next
   commons box back <member id> [<file> <file>] <new folder> [--at <stamp>]
-                                  everything back, by the keepers' two files or your own key; --at: an older state
+                                  everything back, by the keepers' two files or your own key; --at: an older state, in UTC;
+                                  then add each folder again, from its place
 
 Whoever can read the state directories of both keepers of a pair can open the box.
 
@@ -40,6 +42,7 @@ import fnmatch
 import functools
 import hashlib
 import io
+import itertools
 import json
 import os
 import platform
@@ -88,8 +91,8 @@ LOCKED = re.compile(r"\d{6}-\d{8}T\d{6}Z(-full)?\.age")
 PUBLIC_HALF = re.compile(r"age1[a-z0-9]{20,}")
 BOX, SENT, TIPS = "refs/heads/box", "refs/sent", "refs/tips/"  # the last state, the last one locked, what histories reach
 NOT_BY_WORD = (
-    "Open no box before whoever looks after that machine has said, by a way you know, that it is gone: "
-    "the word of the one who asks is not enough."
+    "Open no box before whoever looks after that machine has said, by a way you know, both that it is gone and that this public half "
+    "is the one that asks: the word of the one who asks is not enough, and a false one asks just when a machine is truly gone."
 )
 
 
@@ -385,6 +388,8 @@ def walk(folder: str, inside: str, found: dict[str, tuple], shut: dict[str, str]
                 seen = entry.stat(follow_symlinks=False)
             except FileNotFoundError:
                 continue
+            if entry.name.lower() == ".git" and "/" in inside:
+                shut[path] = "is a history that is not in the box: add that folder by itself"
             if entry.name.lower() == ".git" or (seen.st_dev, seen.st_ino) == never:
                 continue
             if stat.S_ISDIR(seen.st_mode):
@@ -429,7 +434,7 @@ class Box:
     # what it knows
     def noted(self) -> dict:
         kept = self.dir / "box.json"
-        fresh = {"folders": {}, "left": {}, "laid": {}, "healed": [], "trusted": {}, "cut": {}, "strange": [], "problems": {}}
+        fresh = {"folders": {}, "waiting": {}, "left": {}, "laid": {}, "healed": [], "trusted": {}, "cut": {}, "strange": [], "problems": {}}
         return fresh | (json.loads(kept.read_text()) if kept.is_file() else {})
 
     @contextlib.contextmanager
@@ -448,7 +453,7 @@ class Box:
 
     @property
     def stands(self) -> bool:
-        return (self.dir / "key.pub").is_file()
+        return (self.dir / "key.pub").is_file() and self.git.is_dir()
 
     def public_half(self, name: str = "key") -> str:
         """Of the member's own key, its keeper's key, or a key to ask with; the key is made if there is none."""
@@ -470,8 +475,12 @@ class Box:
         found, shut = {}, {}
         states = base().stat()
         for name, folder in folders.items():
+            before = len(found)
             walk(folder, name, found, shut, (states.st_dev, states.st_ino))  # no member's keys go in
-        return found, shut
+            if len(found) == before:
+                shut.setdefault(name, "holds no file, so its last state stays")
+        own = {f"{folder}/.git" for folder in folders.values()}
+        return found, {path: why for path, why in shut.items() if real_path(folders, path) not in own}
 
     def refs_look(self, folders: dict[str, str]) -> dict[str, tuple]:
         """What changes when a commit or a branch is made in a folder that is a repository's root."""
@@ -533,13 +542,17 @@ class Box:
         repositories = {}
         for name, folder in folders.items():
             repositories[name] = {"path": folder}
+            if name in shut:
+                repositories[name] = {**before.get(name, {}), "path": folder}
             if os.path.exists(f"{folder}/.git"):
                 try:
                     repositories[name] |= self.history(folder)
                 except Refusal as refusal:
                     left[f"{name}/.git"] = f"its history does not come along: {refusal}"
                     repositories[name] = {**before.get(name, {}), "path": folder}
-        gone = [p for p in old if p not in found and not any(p == s or p.startswith(f"{s}/") for s in shut)]
+        repositories |= {name: before[name] for name in noted["waiting"] if name in before}
+        kept = [*shut, *noted["waiting"]]
+        gone = [p for p in old if p not in found and not any(p == s or p.startswith(f"{s}/") for s in kept)]
         changed = []
         for path, seen in found.items():
             if path in left:
@@ -552,6 +565,11 @@ class Box:
             self.commit(parent, repositories, gone, changed, found, folders, left)
             if parent and repositories == before and self.commit_of(f"{BOX}^{{tree}}") == self.commit_of(f"{parent}^{{tree}}"):
                 git(self.git, "update-ref", BOX, parent)
+        roots = [os.path.realpath(folder) for folder in folders.values()]
+        for path in [p for p, seen in found.items() if stat.S_ISLNK(seen[0]) and p not in left]:
+            leads = os.path.realpath(real_path(folders, path))
+            if not any(leads == root or leads.startswith(f"{root}/") for root in roots):
+                left[path] = "leads outside: the link is in the box, and what it leads to is not"
         noted["left"] = left
         self.seen = found
 
@@ -709,15 +727,17 @@ class Box:
                 return True
         return False
 
-    def start(self) -> None:
-        """Starts the watcher where there is a box and none runs; replaces one that an older plugin started."""
+    def start(self) -> str:
+        """Starts the watcher where there is a box and none runs; replaces one that an older plugin started. Says if it found it dead."""
         if not self.stands:
-            return
+            return ""
         command = [str(PROGRAM), "--as", self.member.id, "box", "watch", str(self.dir)]  # the folder only tells it from others
         if self.watched():
             if Member.runs(int(read(self.dir / "watch.pid") or 0), " ".join(command)):
-                return
+                return ""
             self.stop()
+        noted = self.dir / "watch.pid"  # touched at each look, and taken away at an orderly end
+        last = noted.stat().st_mtime if noted.is_file() else None
         with open(self.dir / "watch.log", "a") as log:
             watcher = subprocess.Popen([sys.executable, *command], cwd=self.member.state, env=Member.clean_env(), stdin=subprocess.DEVNULL,
                                        stdout=log, stderr=log, start_new_session=True)
@@ -726,6 +746,7 @@ class Box:
             if time.monotonic() > until:
                 raise Refusal(f"the watcher of the box did not start; the end of {self.dir / 'watch.log'} says why")
             time.sleep(0.02)
+        return f"The watcher of your box was dead, and runs again. Nothing was saved from {stamp(last)}, {age_of(last)}, until now." if last else ""
 
     def stop(self) -> bool:
         return self.watched() and self.member.end(self.dir / "watch.pid", f"box watch {self.dir}")
@@ -864,6 +885,7 @@ def box_watch(own: str | None, words: list[str]) -> None:
         except FileNotFoundError:
             return
         now = time.monotonic()
+        os.utime(box.dir / "watch.pid")
         with box.held() as noted:
             looked = (box.look(noted["folders"]), box.refs_look(noted["folders"]))
             if looked != last:
@@ -880,6 +902,7 @@ def box_watch(own: str | None, words: list[str]) -> None:
                 done(noted, box.clear)
             done(noted, box.lay)
         if ended:
+            (box.dir / "watch.pid").unlink()
             return
         ended = bool(select.select([woken], [], [], LOOK_SECONDS)[0])
 
@@ -897,11 +920,28 @@ def real_path(folders: dict[str, str], path: str) -> str:
     return f"{folders.get(name, name)}{slash}{rest}"
 
 
+def not_saved_here(noted: dict) -> list[str]:
+    if not noted["waiting"]:
+        return []
+    names = ", ".join(f"{name} (was {folder})" for name, folder in noted["waiting"].items())
+    return [f"Not saved here: {names}. Once each is at its place, `commons box add <folder>`; or `commons box drop <name>`"]
+
+
+def old_name(waiting: dict[str, str], folder: Path) -> str | None:
+    """The name that a folder had in the box before: the one whose path ended most like this one, or whose name this is."""
+    def alike(name: str) -> int:
+        ends = zip(folder.parts[::-1], Path(waiting[name]).parts[::-1])
+        return sum(1 for _ in itertools.takewhile(lambda pair: pair[0] == pair[1], ends)) or int(name == folder.name)
+
+    best = max(waiting, key=alike, default=None)
+    return best if best and alike(best) else None
+
+
 def box_troubles(box: Box) -> list[str]:
     """What the member has to hear: what is not in the box, and what went wrong."""
     noted = box.noted()
     left = [f"{real_path(noted['folders'], path)} {why}" for path, why in sorted(noted["left"].items())]
-    lines = [f"Left out: {one}." for one in left[:LEFT_NAMED]]
+    lines = [f"{line}." for line in not_saved_here(noted)] + [f"Left out: {one}." for one in left[:LEFT_NAMED]]
     lines += [f"Left out: {len(left) - LEFT_NAMED} more."] if len(left) > LEFT_NAMED else []
     for what in noted["strange"]:
         file = "boxes/pairs" if what == "pairs" else f"boxes/keepers/{what}"
@@ -922,13 +962,13 @@ def box_spares(box: Box) -> str:
 
 def box_show(own: str | None, words: list[str]) -> None:
     box = box_of(own)
-    box.start()
+    found_dead = box.start()
     noted, files = box.noted(), locked_files(box.files)
     saved = f"last save {age_of(files[-1].stat().st_mtime)}, {files[-1].name}" if files else "nothing saved yet"
     print(f"{box.member.id}: {len(files)} locked file{'s' if len(files) != 1 else ''}, {size(sum(f.stat().st_size for f in files))}; {saved}")
     for name, folder in noted["folders"].items():
         print(f"  {name}: {folder}")
-    for line in (*box_troubles(box), box_spares(box)):
+    for line in filter(None, (found_dead, *box_troubles(box), box_spares(box))):
         print(line)
     if noted["healed"]:
         name, when = noted["healed"][-1]
@@ -960,9 +1000,10 @@ def box_add(own: str | None, words: list[str]) -> None:
             raise Refusal(f"{folder} holds keys, or what the shared folder carries already; it goes into no box")
     if not box.stands:
         if locked_files(box.place):
+            by = f"back {member.id} <new folder>`" if (box.dir / "key").is_file() else f"ask {member.id}`, since its key is not here"
             raise Refusal(
-                f"{box.place} holds a box of yours from before, and its key is not here: a new one would take its spares away. Get it back "
-                f"first, by `commons box ask {member.id}`. Only if you give it up for good, move that folder away"
+                f"{box.place} holds a box of yours from before, and a new one would take its place. Get it back first, by `commons box {by}. "
+                f"Only if you give it up for good, move that folder away"
             )
         stands = member.folder()
         if not stands or not stands["in_sync"]:
@@ -972,9 +1013,12 @@ def box_add(own: str | None, words: list[str]) -> None:
         box.public_half()
         for folder in folders:
             if str(folder) not in noted["folders"].values():
-                name = plain = folder.name or "root"
-                while name in noted["folders"]:
-                    name = f"{plain}-{int(name[len(plain) + 1:] or 1) + 1}"
+                name = old_name(noted["waiting"], folder)
+                if not name:
+                    name = plain = folder.name or "root"
+                    while name in {**noted["folders"], **noted["waiting"]}:
+                        name = f"{plain}-{int(name[len(plain) + 1:] or 1) + 1}"
+                noted["waiting"].pop(name, None)
                 noted["folders"][name] = str(folder)
 
     box_saved(box, change)
@@ -988,13 +1032,15 @@ def box_drop(own: str | None, words: list[str]) -> None:
     asked = str(Path(words[0]).expanduser().resolve())
 
     def change(noted: dict) -> None:
-        names = [name for name, folder in noted["folders"].items() if folder == asked]
+        known = {**noted["waiting"], **noted["folders"]}
+        names = [name for name, folder in known.items() if folder == asked] or [name for name in known if name == words[0]]
         if not names:
-            raise Refusal(f"{asked} is not in the box")
-        del noted["folders"][names[0]]
+            raise Refusal(f"{words[0]} is not in the box")
+        for kind in ("waiting", "folders"):
+            noted[kind].pop(names[0], None)
 
     box_saved(box, change)
-    print(f"{asked} is no longer saved; its older states stay in the box")
+    print(f"{words[0]} is no longer saved; its older states stay in the box")
 
 
 def box_check(own: str | None, words: list[str]) -> int:
@@ -1011,6 +1057,7 @@ def box_check(own: str | None, words: list[str]) -> int:
             bad.append("what came out is not the last state")
         bad += unpacked(repository, commit, into) if commit else []
         found, shut = box.look(noted["folders"])
+        bad += [*not_saved_here(noted), *(f"{folder} {shut[name]}" for name, folder in noted["folders"].items() if name in shut)]
         same = 0
         for path, seen in found.items():
             there, back = Path(real_path(noted["folders"], path)), into / path
@@ -1021,7 +1068,8 @@ def box_check(own: str | None, words: list[str]) -> int:
                 same += 1
             else:
                 bad.append(f"{there} did not come back the same")
-    print(f"no: {'; '.join(bad)}" if bad else f"yes: {len(files)} of {len(files)} locked files opened, and all {same} files came back the same")
+    left = f"; {len(noted['left'])} named as left out by `commons box`" if noted["left"] else ""
+    print(f"no: {'; '.join(bad)}" if bad else f"yes: {len(files)} of {len(files)} locked files opened, and all {same} files came back the same{left}")
     return 1 if bad else 0
 
 
@@ -1062,7 +1110,7 @@ def box_ask(own: str | None, words: list[str]) -> None:
     print(f"""{half}
 
 That is the public half of a key made for this one time; it is no secret. Now:
-1. Whoever looks after the machine that is gone tells two keepers so, a pair of boxes/pairs. {NOT_BY_WORD}
+1. Whoever looks after the machine that is gone reads this public half here, in your session, and tells both to two keepers, a pair of boxes/pairs. {NOT_BY_WORD}
 2. Each of the two runs `commons box give {words[0]} {half} <the other keeper>` and sends you the file it prints, as a file.
 3. Run here: `commons box back {words[0]} <file> <file> <new folder>`""")
 
@@ -1075,9 +1123,12 @@ def box_give(own: str | None, words: list[str]) -> None:
     whose, half, other = Member(words[0]).id, words[1], Member(words[2]).id
     box, name = Box(member), "+".join(sorted((member.id, other)))
     part = Path(file).expanduser() if file else member.copy / "boxes" / whose / "spare" / name / f"{member.id}.age"
+    partners = {k for pair in pairs_in(member.copy) if member.id in pair for k in pair} - {member.id}
+    if not part.is_file() and partners and other not in partners:
+        raise Refusal(f"{other} is not your partner: boxes/pairs pairs you with {', '.join(sorted(partners))}")
     if not part.is_file():
         raise Refusal(f"{part} is not there. If your copy stands still, have the file sent to you and name it: `--half <file>`")
-    print(NOT_BY_WORD)
+    print(f"{NOT_BY_WORD}\nThe public half: {half}")
     with box.held():
         box.secret_half("keeper")
         out = box.dir / "given" / f"{whose}.{name}.{member.id}.{secrets.token_hex(4)}.age"
@@ -1101,6 +1152,10 @@ def box_back(own: str | None, words: list[str]) -> int:
     files = locked_files(reader.copy / "boxes" / whose.id)
     if not files:
         raise Refusal(f"{reader.copy} holds no box of {whose.id}")
+    if parts and (box.dir / "key").is_file():
+        raise Refusal(f"your own key is here: `commons box back {whose.id} <new folder>` is enough. If it does not open the box, move {box.dir / 'key'} away")
+    if at and at > stamp(time.time())[:len(at)]:
+        raise Refusal(f"{at} is still to come: --at is in UTC, and now it is {stamp(time.time())}")
     if into.exists() and (not into.is_dir() or any(into.iterdir())):
         raise Refusal(f"{into} is not empty; name a new folder")
     with box.held() as noted, tempfile.TemporaryDirectory(dir=box.dir) as scratch:
@@ -1111,7 +1166,7 @@ def box_back(own: str | None, words: list[str]) -> int:
             key = Path(scratch) / "key"
             write_private(key, (joined(one, two) if len(one) == len(two) else b"").decode("latin-1") + "\n")
             try:
-                half = age("-y", give=key.read_bytes(), program="age-keygen")
+                age("-y", give=key.read_bytes(), program="age-keygen")
             except Refusal:
                 raise Refusal("the two files do not belong together: they have to come from the two keepers of one pair, and both for this key") from None
         else:
@@ -1128,21 +1183,26 @@ def box_back(own: str | None, words: list[str]) -> int:
         into.mkdir(parents=True, exist_ok=True)
         troubles = unpacked(repository, commit, into)
         said = said_by(repository, commit)
-        if parts and not box.stands:
+        again = not box.git.is_dir()
+        if again:
             # The box goes on from here as it was. Only what opened counts as this member's own, to be cleared one day.
-            os.replace(repository, box.git)
+            whole(box.dir / "key.pub", age("-y", give=key.read_bytes(), program="age-keygen"), box.dir)
+            os.replace(key, box.dir / "key")
             box.files.mkdir(exist_ok=True)
             for file in files:
                 if file.name not in failed:
                     shutil.copy2(file, box.files)
-            os.replace(key, box.dir / "key")
-            whole(box.dir / "key.pub", half, box.dir)
+            last = said_by(repository, BOX)
+            noted.update(waiting={name: one["path"] for name, one in last.items() if name not in noted["folders"]}, cut={})
+            os.replace(repository, box.git)
             for name in ("ask", "ask.pub"):
-                (box.dir / name).unlink()
-            print(f"The key lies in {box.dir} again; `commons box add <folder>` goes on with the box.")
+                (box.dir / name).unlink(missing_ok=True)
     print(f"The state of {stamp(when)}, {age_of(when)}, lies in {into}:")
     for name, one in said.items():
         print(f"  {name}: {one['path']}{', with its history' if tips_of({name: one}) else ''}")
+    if again:
+        print(f"The box is set up again in {box.dir}, but saves none of these yet. Move each to its place, see there that git ignores it if "
+              f"it did before, and then add every one: `commons box add <folder> ...`.")
     folder = reader.folder()
     if not folder or not folder["in_sync"]:
         print("Your copy is not in sync, so a newer state may still come: see `commons status`.")
@@ -1186,8 +1246,10 @@ def up(own: str | None, words: list[str]) -> None:
     member = me(words[0] if words else own)
     with member.alone():
         member.start()
-        Box(member).start()
+        found_dead = Box(member).start()
     print(f"{member.id}: {member.copy}; {member.stands()}")
+    if found_dead:
+        print(found_dead)
 
 
 def path(own: str | None, words: list[str]) -> None:

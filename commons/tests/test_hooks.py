@@ -231,8 +231,19 @@ def test_the_start_names_what_the_box_leaves_out_and_starts_a_dead_watcher(start
     account.commons("box", "add", account.work)
     os.kill(account.pid("smith--one", "box/watch.pid"), signal.SIGKILL)
     _, line = start()
-    assert line == f"Your box. Left out: {account.work}/my.key is named like a key."
+    assert line.startswith("Your box. ") and "Nothing was saved from " in line
+    assert line.endswith(f" Left out: {account.work}/my.key is named like a key.")
     account.until(lambda: account.watches())
+
+
+def test_a_member_whose_box_is_not_set_up_here_is_told_to_get_it_back(start, account):
+    account.join()
+    (account.work / "diary.md").write_text("x")
+    account.commons("box", "add", account.work)
+    account.commons("down")
+    (account.base / "smith--one/box").rename(account.home / "aside")
+    _, line = start()
+    assert "from before" in line and "commons:box" in line and "box add" not in line
 
 
 def test_several_members_of_one_folder_are_listed_with_the_command(start, account):
