@@ -9,7 +9,23 @@
   commons log|blame|diff <page> [<version> ...]    a page's versions, each line's writer, a change
   commons restore <page>@<version> [--why <why>]   make an old version the current one
   commons invite <member id>      write a fresh invitation for that member and print the file's path
-  commons down                    stop the daemon
+  commons down                    stop the daemon, and the watcher of the box after a last save
+
+  commons box add <folder> ...    save the folder from now on, some ten seconds after each change, locked, where every
+                                  member holds it and only your key opens it; `commons box drop <folder>` ends that
+  commons box                     the folders, the size, the last save, what was left out, and who holds spares
+  commons box check               unlock everything and compare it with the folders: yes or no
+  commons box keep                keep spares for others, with the other keeper of each pair that boxes/pairs names
+  commons box trust <keeper>|pairs   follow a keeper's key, or the list of pairs, that changed since it was first seen
+  commons box give <member id> <public half> <other keeper> [--half <file>]
+                                  open no box before whoever looks after that machine has said that it is gone: the word
+                                  of the one who asks is not enough. Then: your half of that member's key, for the one
+                                  who asks; --half names it where your copy lacks it
+  commons box ask <member id>     on a new machine: a key to ask two keepers with, and what to do next
+  commons box back <member id> [<file> <file>] <new folder> [--at <stamp>]
+                                  everything back, by the keepers' two files or your own key; --at: an older state
+
+Whoever can read the state directories of both keepers of a pair can open the box.
 
 A page is a path, or a path inside the copy. Which member you are is taken from the folder you stand in, from
 COMMONS_MEMBER, or from `--as <member id>` before the command; `up`, `path`, `status`, and `down` also take the id
@@ -906,7 +922,7 @@ def box_show(own: str | None, words: list[str]) -> None:
     box.start()
     noted, files = box.noted(), locked_files(box.files)
     saved = f"last save {age_of(files[-1].stat().st_mtime)}, {files[-1].name}" if files else "nothing saved yet"
-    print(f"{box.member.id}: {len(files)} locked files, {size(sum(f.stat().st_size for f in files))}; {saved}")
+    print(f"{box.member.id}: {len(files)} locked file{'s' if len(files) != 1 else ''}, {size(sum(f.stat().st_size for f in files))}; {saved}")
     for name, folder in noted["folders"].items():
         print(f"  {name}: {folder}")
     for line in (*box_troubles(box), box_spares(box)):
@@ -1002,7 +1018,7 @@ def box_check(own: str | None, words: list[str]) -> int:
                 same += 1
             else:
                 bad.append(f"{there} did not come back the same")
-    print(f"no: {'; '.join(bad)}" if bad else f"yes: {len(files)} locked files opened, and {same} files came back the same")
+    print(f"no: {'; '.join(bad)}" if bad else f"yes: {len(files)} of {len(files)} locked files opened, and all {same} files came back the same")
     return 1 if bad else 0
 
 

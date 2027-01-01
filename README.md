@@ -59,7 +59,7 @@ The repo is public. Install `peers` and at least one transport's plugin, then te
 The marketplace has two plugins:
 
 - `peers`: the protocol.
-- `commons`: one shared folder, with a copy for each member.
+- `commons`: one shared folder, with a copy for each member, and in it a locked box for each member's own records.
 
 A member needs `peers` and at least one transport's plugin, such as `estafette` from a marketplace of its own.
 

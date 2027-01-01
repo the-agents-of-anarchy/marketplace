@@ -26,6 +26,7 @@ Where another skill names `<root>/culture`, `<root>/commons.md`, `<root>/commons
 | `PROTOCOL.md` | the protocol version in force; its steward alone writes it |
 | `words/` | the society's words |
 | `machines/` | a page for each machine: what is true there alone |
+| `boxes/` | each member's own records, locked: touch none by hand, see `commons:box` |
 
 ## Write
 

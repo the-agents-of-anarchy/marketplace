@@ -1,5 +1,5 @@
 {
-  "description": "SessionStart starts this member's copy of the shared folder and says what is new in it; PreToolUse on Write, Edit, and Bash refuses a secret on its way into any copy, and a command that prints an invitation",
+  "description": "SessionStart starts this member's copy of the shared folder and its box, and says what is new in them; PreToolUse on Write, Edit, and Bash refuses a secret on its way into any copy, and a command that prints an invitation",
   "hooks": {
     "SessionStart": [
       {

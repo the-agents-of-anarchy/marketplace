@@ -80,7 +80,7 @@ def test_a_folder_goes_in_locked_and_the_key_is_private_and_never_shown(boxed):
     key = boxed.state / "box/key"
     assert stat.S_IMODE(key.stat().st_mode) == 0o600 and stat.S_IMODE(key.parent.stat().st_mode) == 0o700
     assert "AGE-SECRET" not in said and "AGE-SECRET" not in (boxed.state / "box/box.json").read_text()
-    assert f"notes: {boxed.notes}" in said and "1 locked files" in said
+    assert f"notes: {boxed.notes}" in said and "1 locked file, " in said
 
 
 def test_a_change_is_saved_by_itself_as_a_small_file_and_no_change_is_not(boxed):
@@ -265,7 +265,7 @@ def test_two_keepers_together_open_a_box_on_a_new_machine_and_it_goes_on_there(b
     (boxed.tmp / "back/notes/diary.md").write_text("here again\n")
     boxed.box("add", boxed.tmp / "back/notes")
     assert [name[:6] + name[23:] for name in boxed.files()] == ["000001-full.age", "000002-full.age"]  # all of it anew, to be sure
-    assert "yes: 2 locked files" in boxed.save()
+    assert "yes: 2 of 2 locked files" in boxed.save()
 
 
 def test_one_half_alone_or_halves_of_two_pairs_open_nothing(boxed):
@@ -293,6 +293,13 @@ def test_a_keeper_whose_copy_lacks_its_half_gives_it_from_a_file(boxed):
     boxed.box("back", "smith--one", one, boxed.given("keeper-b", "keeper-a", public), boxed.tmp / "back")
     shown = boxed.box("keep", member="keeper-a").splitlines()[-1]
     assert open(shown).read().strip() == (boxed.place.parent / "keepers/keeper-a").read_text().strip()
+
+
+def test_keepers_who_come_later_get_their_halves_by_themselves(boxed):
+    boxed.bound(LOOK_SECONDS="0.1", TIDY_SECONDS="0.2")
+    boxed.box("add", boxed.notes)
+    boxed.keepers(("keeper-a", "keeper-b"))
+    boxed.account.until(lambda: len(list(boxed.place.glob("spare/keeper-a+keeper-b/*.age"))) == 2)
 
 
 def test_without_named_pairs_no_spare_is_cut(boxed):
@@ -397,7 +404,7 @@ def test_a_state_that_is_set_aside_ends_its_watcher(boxed):
 
 def test_check_says_no_when_what_lies_there_is_broken(boxed):
     boxed.box("add", boxed.notes)
-    assert boxed.save().startswith("yes: 1 locked files opened, and 1 files came back the same")
+    assert boxed.save().startswith("yes: 1 of 1 locked files opened, and all 1 files came back the same")
     boxed.account.commons("down", program=boxed.plugin / "bin/commons")
     (name,) = boxed.files()
     (boxed.state / "box/files" / name).write_bytes(b"x")

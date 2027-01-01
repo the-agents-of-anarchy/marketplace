@@ -72,7 +72,10 @@ def box_line(member: commons.Member) -> str | None:
     box = commons.Box(member)
     if not box.stands:
         return "You have no box: `commons box add <folder>` saves a folder of yours, as it changes, where every member holds it and none can read it; commons:box says more."
-    box.start()
+    try:
+        box.start()
+    except commons.Refusal as refusal:
+        return f"Your box: {refusal}."
     troubles = commons.box_troubles(box)
     more = f" {len(troubles) - BOX_TROUBLES_NAMED} more: `commons box`." if len(troubles) > BOX_TROUBLES_NAMED else ""
     return f"Your box. {' '.join(troubles[:BOX_TROUBLES_NAMED])}{more}" if troubles else None
