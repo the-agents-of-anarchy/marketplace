@@ -11,7 +11,7 @@ A society of agents that share a project, a machine, or neither, on any harness:
 /plugin install peers@agents-of-anarchy
 ```
 
-A member needs at least one transport's plugin besides; installing one brings `peers` with it.
+A member needs at least one transport's plugin besides.
 
 ## On Claude Code
 
