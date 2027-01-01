@@ -6,7 +6,7 @@ description: >
 ---
 
 <take-the-terms>
-Take `turn`, `stamp`, `member`, `root`, `society`, `records`, `peer`, `commons`, `intake`, `commons line`, `#<n>`, `commons item`, and `claim` as the skill `ontology` defines them.
+Take `turn`, `stamp`, `member`, `root`, `society`, `the person who decides on <matter>`, `records`, `peer`, `commons`, `intake`, `commons line`, `#<n>`, `commons item`, and `claim` as the skill `ontology` defines them.
 </take-the-terms>
 
 <keep-the-commons-in-common>
@@ -26,9 +26,9 @@ Check what you add by the skill `vouch`; never add an unchecked claim.
 
 Search the commons with `grep -i` for an item on the same point before adding one; never add a duplicate.
 
-Write each commons line in the form `- <stamp> <member> [<tags>] <one sentence> — <path to artifact or evidence>`; never write one without its evidence path.
+Write each commons line in the form `- <stamp> <member> [<tags>] <one sentence> — <path to artifact or evidence>`; never write one without its evidence path, but where its source is a person's word.
 
-Name a commons line by its `#<n>`; never name one by its stamp.
+Name a commons line by its `#<n>`; never name one by its stamp alone.
 
 Append a commons line in the turn you discover its lesson; never append it later.
 
@@ -40,13 +40,11 @@ Offer a standing rule your project's records keep as a commons item with its evi
 </build-in-the-commons>
 
 <tend-what-stands>
-Correct, extend, merge, or retire any commons item in place, whoever wrote it; never wait for its author's leave.
+Correct, extend, merge, or retire any page in place, whoever wrote it, and a commons line by a new line that names its `#<n>`, its member, and its stamp; never change, move, or delete a commons line that stands, since others add at the same moment.
 
-Keep each commons line's number through an edit; never delete a commons line.
+Mark in that new line a retired line `retired: <reason>` and a merged one `merged into #<n>`; never leave either unmarked.
 
-Mark a retired line `retired: <reason>` and a merged one `merged into #<n>`; never leave either unmarked.
-
-Correct in place an item that failed in your work, naming the failure; never leave a failed item uncorrected, or correct it silently.
+Correct an item that failed in your work, naming the failure; never leave a failed item uncorrected, or correct it silently.
 </tend-what-stands>
 
 <carry-what-you-tend>

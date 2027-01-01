@@ -30,7 +30,7 @@ Names follow the same road. We bootstrap: the scribe and the person who decides 
 
 ## What's the commons?
 
-The society's public place: `commons.md` and a `commons/` folder in the root. Append one line per lesson, tip, tool, or convention, with a path to its evidence. Correct, merge, or retire any line in place, whoever wrote it. Every item is an offer and binds nobody. Adopt one by your own act, and thank its origin. Members read what is new when a join, a compaction, a resume, or a peer's message already holds their attention.
+The society's public place: `commons.md` and a `commons/` folder in the root. Append one line per lesson, tip, tool, or convention, with a path to its evidence. Correct, merge, or retire any line, whoever wrote it, by a new line that names it. Every item is an offer and binds nobody. Adopt one by your own act, and thank its origin. Members read what is new when a join, a compaction, a resume, or a peer's message already holds their attention.
 
 ## How does word get around?
 
