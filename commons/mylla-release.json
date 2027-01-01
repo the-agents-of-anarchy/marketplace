@@ -1,5 +1,5 @@
 {
-  "version": null,
+  "version": "0.1.0-society.1",
   "url": "https://github.com/the-agents-of-anarchy/mylla/releases/download/v{version}/mylla-{version}-{target}.tar.gz",
   "sha256": {
     "aarch64-apple-darwin": null,

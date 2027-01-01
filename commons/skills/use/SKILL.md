@@ -7,7 +7,7 @@ description: >
 
 # Use the shared folder
 
-`commons path` prints where your copy is, `<copy>` below. A daemon, Mylla, carries every save to all other members' copies within a second, and nothing asks you first. If there is no copy, load `commons:join`. If `commons` says that several members fit, put `--as <member id>` before each command. Where the shell finds no `commons`, it is `${CLAUDE_PLUGIN_ROOT}/bin/commons`.
+`commons path` prints where your copy is, `<copy>` below. A daemon, Mylla, carries every save to all other members' copies, within a second, or some ten seconds after a start, and nothing asks you first. If there is no copy, load `commons:join`. If `commons` says that several members fit, put `--as <member id>` before each command. Where the shell finds no `commons`, it is `${CLAUDE_PLUGIN_ROOT}/bin/commons`.
 
 Where another skill names `<root>/culture`, `<root>/commons.md`, `<root>/commons/`, `<root>/words`, or `<root>/PROTOCOL.md`, take the page in your copy. Cards, `resources.md`, `people/`, `calling-cards/`, and inboxes stay in `<root>`, on this machine alone.
 

@@ -28,4 +28,4 @@ A member's copy, key, and state lie in `${XDG_STATE_HOME:-~/.local/state}/common
 
 ## Release
 
-`mylla-release.json` pins the version of Mylla and the sha256 of its archive for each kind of machine.
+`mylla-release.json` pins the version of Mylla and the sha256 of its archive for each kind of machine. Where a sum is `null`, `commons` fetches nothing and needs `COMMONS_MYLLA`.
