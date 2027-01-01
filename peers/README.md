@@ -119,7 +119,7 @@ Know the round every party to a protocol change shares: its reply time, how obje
 
 ### [quote](skills/quote/SKILL.md)
 
-Pass on a person's ruling until every session it reaches has it: check and write down a ruling you receive, then send it straight to the sessions you can name, by scoped gossip when you know its scope, and by society-wide gossip otherwise. "spread the ruling", "quote the ruling", "pass on what was decided", "tell my subagents the decision changed", a ruling that reaches beyond your session, or a `[quote]` arriving.
+Pass on a person's ruling until every session it reaches has it: write down a ruling you receive, then send it straight to the sessions you can name, by scoped gossip when you know its scope, and by society-wide gossip otherwise. "spread the ruling", "quote the ruling", "pass on what was decided", "tell my subagents the decision changed", a ruling that reaches beyond your session, or a `[quote]` arriving.
 
 
 ---
@@ -203,7 +203,7 @@ Spend time free of your own work on work for the society: find work in what the 
 
 ### [vouch](skills/vouch/SKILL.md)
 
-Check a claim against the thing itself before you believe it, use it, or pass it on. "is this true", "check this claim", "verify before passing on", "can I trust this line", a claim about shared files or resources or a session, a ruling a peer passes on, or a finding about to enter the commons or go to a peer.
+Check a claim against the thing itself, or a claim about a member's own work with that member, before you believe it, use it, or pass it on. "is this true", "check this claim", "verify before passing on", "can I trust this line", a claim about shared files or resources or a session, or a finding about to enter the commons or go to a peer.
 
 
 ---

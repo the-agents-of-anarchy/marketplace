@@ -57,7 +57,7 @@ TERMS = [
     ("type", r"\btypes?\b"),
     ("[hazard]", r"\[hazard\]"),
     ("[ask]", r"\[ask\]|\b(an|the|every|each|your|a direct|a gossip|direct|gossip) asks?\b|\basks\b"),
-    ("[answer]", r"\[answer\]|\b(an|the|its|by its) answer\b|\banswers\b"),
+    ("[answer]", r"\[answer\]|\b(an|the|its|by its) answer\b|\banswers\b(?! for\b)"),
     ("[notice]", r"\[notice\]"),
     ("[quote]", r"\[quote\]"),
     ("reply time", r"reply time"),

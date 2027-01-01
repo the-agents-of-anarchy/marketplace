@@ -16,7 +16,7 @@ Send the scribe `[notice] protocol: <defect>` by the skill `tell` for each defec
 <propose-a-change>
 Send the scribe `[ask] protocol: <change>` by the skill `tell` to propose a change; never send it under a type of your own.
 
-Put the problem, its evidence as the journal line with its path and exact stamp, and the wording in a file by the skill `tell`, or in the message body where they fit; never send a summary in their place.
+Put the problem, its evidence as the journal line with its exact stamp, and the wording in a file by the skill `tell`, or in the message body where they fit; never send a summary in their place.
 
 Keep a request open until the scribe reports its outcome or the pointer carries it; never close it on silence.
 
