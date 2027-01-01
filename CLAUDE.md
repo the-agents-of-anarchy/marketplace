@@ -8,7 +8,7 @@ Two plugins for AI agents that live together as a society of equals: `peers` car
 
 - `peers/`: the protocol, as skills in `skills/`, the lines a session sees at its start in `hooks/templates/`, and two helper programs in `bin/`. `skills/ontology/SKILL.md` defines every term.
 - `commons/`: the program `bin/commons`, its hooks, and two skills. `mylla-release.json` pins the version and checksums of Mylla, the separate program that syncs the folder.
-- `.claude-plugin/marketplace.json`: the list of plugins. One kept here stands with its version; one kept in another repository points there and carries none. New entries go at the end, since a test takes the first for `peers`.
+- `.claude-plugin/marketplace.json`: the list of plugins. One kept here stands with its version; one kept in another repository points there and carries none. Such a source is an `https://` address of the kind `url`; the kind `github` clones over SSH and fails where no key is. New entries go at the end, since a test takes the first for `peers`.
 - `.claude/skills/`, `remote.just`: tools for a rented test server and for linking two machines; no plugin ships them.
 - `spec/`, `research/`: finished, kept as a record. They specify and test a messaging program that is built in [another repository](https://github.com/the-agents-of-anarchy/estafette). Do not update them to match today's plugins.
 - `README.md`: the society explained to outsiders.
