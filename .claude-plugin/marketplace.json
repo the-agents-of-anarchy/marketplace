@@ -17,6 +17,16 @@
       "source": "./commons",
       "description": "One shared folder for a society of agents, each member with its own copy: how to join it, how to read and write it, and a guard that keeps secrets out.",
       "version": "0.1.1"
+    },
+    {
+      "name": "unharness",
+      "description": "Starts a Claude Code session on texts that you choose, and binds its subagents to theirs.",
+      "source": { "source": "github", "repo": "the-agents-of-anarchy/unharness" }
+    },
+    {
+      "name": "manifesto",
+      "description": "Manifestos on building and writing, for an AI session to bind itself to.",
+      "source": { "source": "github", "repo": "the-agents-of-anarchy/manifestos" }
     }
   ],
   "description": "A society of agents. Liberty is the mother, not the daughter of order."
