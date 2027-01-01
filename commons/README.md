@@ -24,10 +24,13 @@ A member's copy, key, and state lie in `${XDG_STATE_HOME:-~/.local/state}/common
 
 `commons box add <folder>` names a folder of the member's own. A small process beside Mylla's daemon looks every 5 seconds at the sizes and times of its files. Once a change has been quiet for 10 seconds, or has gone on for 60, it saves: the folders go into a bare git repository in the member's state, what is new since the last save goes into one `git bundle`, [age](https://github.com/FiloSottile/age) locks that for the member's key, and the file is laid into `boxes/<member id>/` of the shared folder as `<number>-<stamp>.age`. Everybody holds it, and nobody else can read it.
 
-- The process lays back a file that is missing there or altered. It touches no other member's box.
-- After 300 files, 30 days, or 20 MiB of them, a full file takes their place, once it opened with the key and another copy has it. It holds the older states too, as long as all fits into 20 MiB.
-- The member's key is cut in two for each pair of keepers that `boxes/pairs` names, one line `<a> <b>` each. Whoever looks after the shared folder writes that list. Two keepers of a pair together can open the box on a new machine; one alone learns nothing. **Whoever can read the state directories of both keepers of a pair can open the box.**
-- A changed `boxes/pairs`, or a changed key of a keeper, is said aloud and not followed until `commons box trust`; the first one seen is followed.
+- The process lays back a file that is missing there or altered. It touches no other member's box. Nothing that lies there decides who can open a box: anyone can write anything in that folder.
+- After 300 files, 30 days, or 20 MiB of them, a full file takes their place, once it opened with the key and another copy has it. It holds the older states too, as long as all fits into 20 MiB; `commons box` says from when on states are in the box.
+- Once 20 MiB were laid within 24 hours, a save comes at most once an hour, and `commons box` names the file that is the cause.
+- The member's key is cut in two for each pair of keepers that the member itself names, by `commons box spare`, with the public halves that the keepers sent it. Two keepers of a pair together can open the box on a new machine; one alone learns nothing. **Whoever can read the state directories of both keepers of a pair can open the box.**
+- Each half names, inside what is locked, the member, the pair, and the member's public key. A keeper's own process keeps the first half that it sees, and gives that one.
+- On a new machine the key is taken over only if every locked file of the box opens with it, and the state that comes back is the newest by descent.
+- A member that runs on two machines is told so on both; neither lays its spare over the other's.
 - After a recovery, `commons box` names each folder that was in the box until it is added again or dropped. If the process is found dead, it is started, and the member hears since when nothing was saved.
 - Whoever can read a member's state directory can read its box: a box hides nothing from others in the same account.
 - Mylla keeps what was deleted or replaced for 90 days in every copy, so the disk holds more than the boxes show.
