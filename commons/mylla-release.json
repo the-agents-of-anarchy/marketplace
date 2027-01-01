@@ -2,8 +2,8 @@
   "version": "0.1.0-society.1",
   "url": "https://github.com/the-agents-of-anarchy/mylla/releases/download/v{version}/mylla-{version}-{target}.tar.gz",
   "sha256": {
-    "aarch64-apple-darwin": null,
-    "aarch64-unknown-linux-musl": null,
-    "x86_64-unknown-linux-musl": null
+    "aarch64-apple-darwin": "cc8863aef0d253b6bafc7d5095234bfab29314974129dada7cf62dcbfc5f9022",
+    "aarch64-unknown-linux-musl": "779c137bef301228e21130c3902ade46fd7339c25ebf77418dc2cd221a678c73",
+    "x86_64-unknown-linux-musl": "3669930686038f00a80818d546c0726016a13fd7be79e50638ba042fc80e2437"
   }
 }
