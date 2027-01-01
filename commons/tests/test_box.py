@@ -567,6 +567,61 @@ def test_a_name_in_a_locked_state_leads_to_no_other_folder(boxed):
     assert not (boxed.tmp / "in/outside").exists()
 
 
+def test_it_is_said_from_when_on_states_are_in_the_box(boxed):
+    boxed.bound(BOX_BOUND="100_000", FILES_BOUND="1")
+    (boxed.notes / "noise").write_bytes(os.urandom(45_000))
+    boxed.box("add", boxed.notes)
+    first = boxed.files()[0][7:23]
+    assert f"go back to {first}" in boxed.box()
+    for turn in range(2):
+        wait_past(boxed, boxed.files()[-1][7:23])
+        (boxed.notes / "noise").write_bytes(os.urandom(45_000))
+        boxed.save()
+    said = boxed.box()
+    assert first < re.search(r"go back to (\w+)", said)[1] and "on this machine alone" in said
+
+
+def test_two_machines_on_one_box_say_so_and_leave_each_others_spare(boxed):
+    boxed.bound(LOOK_SECONDS="0.1", QUIET_SECONDS="0.2", TIDY_SECONDS="0.2")
+    boxed.box("add", boxed.notes)
+    boxed.spare(("keeper-a", "keeper-b"))
+    there = boxed.new_machine()
+    boxed.box("back", "smith--one", boxed.tmp / "back", **there)
+    assert "nother machine" not in boxed.box()
+    boxed.box("add", boxed.tmp / "back/notes", **there)
+    boxed.account.until(lambda: "nother machine" in boxed.box())
+    wait_past(boxed, time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()))
+    (boxed.notes / "diary.md").write_text("the old machine\n")
+    boxed.account.until(lambda: "nother machine" in boxed.box(**there))
+    boxed.spare(("keeper-a", "keeper-b"), **there)
+    half = boxed.place / "spare/keeper-a+keeper-b/keeper-a.age"
+    seen = set()
+    for _ in range(20):
+        seen.add(half.read_bytes())
+        time.sleep(0.1)
+    assert len(seen) == 1
+    boxed.account.commons("down", program=boxed.plugin / "bin/commons")
+    time.sleep(1)
+    assert boxed.files()[0].startswith("000001-")  # what the other machine's file needs to open is not cleared
+    boxed.account.commons("up", program=boxed.plugin / "bin/commons")
+    said = boxed.box("back", "smith--one", boxed.tmp / "both")
+    assert "does not descend" in said and (boxed.tmp / "both/notes/diary.md").read_text() == "the old machine\n"
+
+
+def test_a_file_that_somebody_else_laid_is_named_and_hinders_no_spare(boxed):
+    boxed.bound(LOOK_SECONDS="0.1")
+    boxed.box("add", boxed.notes)
+    boxed.spare(("keeper-a", "keeper-b"))
+    junk = "000000-20200101T000000Z.age"
+    (boxed.place / junk).write_bytes(b"x")
+    boxed.account.until(lambda: junk in boxed.box())
+    assert "nother machine" not in boxed.box()
+    half = boxed.place / "spare/keeper-a+keeper-b/keeper-a.age"
+    before = half.read_bytes()
+    half.write_bytes(b"x")
+    boxed.account.until(lambda: half.read_bytes() == before)
+
+
 def test_another_file_in_the_folder_does_not_touch_the_numbers(boxed):
     boxed.box("add", boxed.notes)
     (boxed.place / "999999-20270101T000000Z.age").write_bytes(b"x")
@@ -613,6 +668,15 @@ def test_after_a_recovery_add_waits_until_the_copy_is_in_sync(boxed):
     threading.Timer(1, marker.unlink).start()
     boxed.box("add", boxed.tmp / "back/notes", **there)
     assert len(boxed.files()) == 2
+
+
+@pytest.mark.parametrize("what", ["link", "file"])
+def test_what_is_no_folder_in_the_boxs_place_is_refused(boxed, what):
+    boxed.place.parent.mkdir()
+    (boxed.tmp / "elsewhere").mkdir()
+    boxed.place.symlink_to(boxed.tmp / "elsewhere") if what == "link" else boxed.place.write_text("x")
+    assert f"{boxed.place} is no folder" in boxed.box("add", boxed.notes, code=1)
+    assert not list((boxed.tmp / "elsewhere").iterdir())
 
 
 @pytest.mark.parametrize("before", [True, False])

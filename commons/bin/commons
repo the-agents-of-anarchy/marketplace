@@ -458,7 +458,7 @@ class Box:
     def noted(self) -> dict:
         kept = self.dir / "box.json"
         fresh = {"folders": {}, "waiting": {}, "left": {}, "laid": {}, "healed": [], "pairs": {}, "cut": {},
-                 "strange": [], "problems": {}}
+                 "others": {}, "strange": [], "problems": {}}
         return fresh | (json.loads(kept.read_text()) if kept.is_file() else {})
 
     @contextlib.contextmanager
@@ -682,25 +682,57 @@ class Box:
         """Lays each locked file into the shared folder, and lays it there again when it is missing or altered."""
         if not self.member.copy.is_dir():
             return
+        self.look_for_others(noted)
+        another = any(what == "another" for _, what in noted["others"].values())
         for folder, _, names in os.walk(self.files):
             for name in sorted(names):
                 own = Path(folder, name)
                 key = str(own.relative_to(self.files))
-                there, was, mine = self.place / key, noted["laid"].get(key), marks(own)
-                if was == marks(there) + mine:
+                there, was, mine = self.checked(self.place / key), noted["laid"].get(key), marks(own)
+                if was == marks(there) + mine or (another and key.startswith("spare/") and there.is_file()):
                     continue
                 data = own.read_bytes()
-                if not there.is_file() or there.read_bytes() != data:
+                if there.is_symlink() or not there.is_file() or there.read_bytes() != data:
                     if was and was[2:] == mine:
                         noted["healed"] = [*noted["healed"], [key, time.time()]][-HEALED_NOTED:]
                     whole(there, data, self.dir)
                 noted["laid"][key] = marks(there) + mine
 
+    def checked(self, there: Path) -> Path:
+        """The path, once no link and no file stands in the way to it: what somebody laid there could lead a write anywhere."""
+        for part in there.relative_to(self.member.copy).parents:
+            place = self.member.copy / part
+            if place != self.member.copy and os.path.lexists(place) and (place.is_symlink() or not place.is_dir()):
+                raise Refusal(f"{place} is no folder but a link or a file, which somebody else laid there: nothing is written there until it is moved away")
+        return there
+
+    def look_for_others(self, noted: dict) -> None:
+        """Notes the files of this box that were not written here, and what each holds."""
+        found = {}
+        for file in locked_files(self.place):
+            if (self.files / file.name).is_file():
+                continue
+            known = noted["others"].get(file.name)
+            found[file.name] = known if known and known[0] == marks(file) else [marks(file), self.what_it_holds(file)]
+        noted["others"] = found
+
+    def what_it_holds(self, file: Path) -> str:
+        """A state `known` here, one of `another` machine with this key, or what stays `shut` to the key."""
+        with tempfile.TemporaryDirectory(dir=self.dir) as scratch:
+            try:
+                (Path(scratch) / "bundle").write_bytes(age("-d", "-i", str(self.dir / "key"), give=file.read_bytes()))
+                head = git(self.git, "bundle", "list-heads", f"{scratch}/bundle", BOX).split()[0].decode()
+            except (Refusal, IndexError):
+                return "shut"
+        return "known" if self.commit_of(f"{head}^{{commit}}") else "another"
+
     def clear(self, noted: dict) -> None:
-        """Takes the files before the newest full one away, once another copy has that one and it opened with the key."""
+        """Takes the files before the newest full one away, once another copy has that one and it opened with the key;
+        none as long as files of another machine lie there, which may need them to open."""
         own = locked_files(self.files)
         newest = max((i for i, p in enumerate(own) if p.stem.endswith("-full")), default=0)
-        if not newest or not self.member.in_sync():
+        self.look_for_others(noted)
+        if not newest or any(what == "another" for _, what in noted["others"].values()) or not self.member.in_sync():
             return
         with tempfile.TemporaryDirectory(dir=self.dir) as scratch:
             failed = opened([self.place / p.name for p in own[newest:]], self.dir / "key", Path(scratch))
@@ -711,7 +743,7 @@ class Box:
             self.take_away(noted, file.name)
 
     def take_away(self, noted: dict, name: str) -> None:
-        (self.place / name).unlink(missing_ok=True)
+        self.checked(self.place / name).unlink(missing_ok=True)
         noted["laid"].pop(name, None)
         (self.files / name).unlink(missing_ok=True)
 
@@ -920,7 +952,7 @@ def repository_places(folder: str) -> list[str]:
 
 def marks(path: Path) -> list:
     try:
-        seen = path.stat()
+        seen = path.lstat()
         return [seen.st_size, seen.st_mtime_ns]
     except OSError:
         return [None, None]
@@ -1021,7 +1053,19 @@ def box_troubles(box: Box) -> list[str]:
     left = [f"{real_path(noted['folders'], path)} {why}" for path, why in sorted(noted["left"].items())]
     lines = [f"{line}." for line in not_saved_here(noted)] + [f"Left out: {one}." for one in left[:LEFT_NAMED]]
     lines += [f"Left out: {len(left) - LEFT_NAMED} more."] if len(left) > LEFT_NAMED else []
-    return [*lines, *(f"As a keeper: {one}." for one in noted["strange"]), *(f"Trouble: {problem}." for problem in noted["problems"].values())]
+    return [*box_warnings(box, noted), *lines, *(f"As a keeper: {one}." for one in noted["strange"]), *(f"Trouble: {problem}." for problem in noted["problems"].values())]
+
+
+def box_warnings(box: Box, noted: dict) -> list[str]:
+    """What others do in the box's place."""
+    lines = []
+    another, shut = (", ".join([name for name, (_, what) in noted["others"].items() if what == kind][-LEFT_NAMED:]) for kind in ("another", "shut"))
+    if another:
+        lines.append(f"Another machine with your key saves this box too: {another}. Each hides the other's newest words from a recovery: end one of them, "
+                     f"by `commons down` there, take what you need of its states, by `commons box back`, and delete those files of it.")
+    if shut:
+        lines.append(f"In {box.place} lie files that were not written here and that your key does not open: {shut}. A recovery sets nothing up while they lie there; `commons log <file>` says who laid one.")
+    return lines
 
 
 def box_spares(box: Box) -> str:
@@ -1029,6 +1073,15 @@ def box_spares(box: Box) -> str:
     return f"Spares: {cut}." if cut else (
         "No spare is cut from here: if this machine goes, nobody can open the box unless you named two keepers on a machine before. "
         "`commons box spare <keeper>=<public half> <keeper>=<public half>` names them.")
+
+
+def box_reach(box: Box) -> str:
+    """From when on states are in the box: a full file that would grow too large leaves the older ones out."""
+    roots = git(box.git, "log", "--max-parents=0", "--format=%ct", BOX, may_fail=True).split()
+    if not roots:
+        return ""
+    here = f"; what came before, or beside, lies on this machine alone, under {OLD} in {box.git}" if git(box.git, "for-each-ref", "--count=1", OLD) else ""
+    return f"Its states go back to {stamp(int(roots[-1]))}{here}."
 
 
 def box_show(own: str | None, words: list[str]) -> None:
@@ -1039,7 +1092,7 @@ def box_show(own: str | None, words: list[str]) -> None:
     print(f"{box.member.id}: {len(files)} locked file{'s' if len(files) != 1 else ''}, {size(sum(f.stat().st_size for f in files))}; {saved}")
     for name, folder in noted["folders"].items():
         print(f"  {name}: {folder}")
-    for line in filter(None, (found_dead, *box_troubles(box), box_spares(box))):
+    for line in filter(None, (found_dead, *box_troubles(box), box_spares(box), box_reach(box))):
         print(line)
     if noted["healed"]:
         name, when = noted["healed"][-1]
@@ -1170,7 +1223,7 @@ def box_spare(own: str | None, words: list[str]) -> None:
         box.cut_spares(noted)
         if not pair:
             for left in box.place.glob("spare/*/*.age"):  # also what another machine of yours cut
-                left.unlink()
+                box.checked(left).unlink()
         box.lay(noted)
         if f"spare {name}" in noted["problems"]:
             del noted["pairs"][name]
