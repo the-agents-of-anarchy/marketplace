@@ -520,6 +520,118 @@ def test_a_spare_cut_anew_fits_the_halves_that_were_kept_before(boxed):
     boxed.box("back", "smith--one", one, other, boxed.tmp / "back")
 
 
+@pytest.mark.parametrize("by", ["keepers", "own key"])
+def test_a_key_that_leaves_a_file_shut_is_not_taken_over(boxed, by):
+    boxed.box("add", boxed.notes)
+    boxed.spare(("keeper-a", "keeper-b"))
+    boxed.lose_the_state()
+    junk = "000002-20270101T000000Z-full.age"
+    (boxed.place / junk).write_bytes(b"x")
+    halves = boxed.halves() if by == "keepers" else []
+    if by == "own key":
+        (boxed.state / "box").mkdir()
+        shutil.copy(boxed.tmp / "gone/key", boxed.state / "box/key")
+    said = boxed.box("back", "smith--one", *halves, boxed.tmp / "back", code=1)
+    assert f"{junk} did not open" in said and "nothing is set up" in said
+    assert "first line" in (boxed.tmp / "back/notes/diary.md").read_text()
+    assert not any((boxed.state / "box" / name).exists() for name in ("git", "key.pub", "files", *(["key"] if halves else [])))
+    (boxed.place / junk).unlink()
+    boxed.box("back", "smith--one", *halves, boxed.tmp / "again")
+    assert (boxed.state / "box/git").is_dir()
+
+
+def test_back_writes_nothing_into_the_shared_folder_or_the_state(boxed):
+    boxed.box("add", boxed.notes)
+    (boxed.tmp / "link").symlink_to(boxed.state / "common")
+    for target in (boxed.state / "common/mine", boxed.state / "mine", boxed.tmp / "link/mine", boxed.account.base):
+        assert "goes into no" in boxed.box("back", "smith--one", target, code=1)
+    assert "goes into no" in boxed.box("back", "smith--one", "mine", code=1, cwd=boxed.state / "common")
+    assert not (boxed.state / "common/mine").exists() and not (boxed.state / "mine").exists()
+
+
+def test_a_name_in_a_locked_state_leads_to_no_other_folder(boxed):
+    boxed.box("add", boxed.notes)
+    boxed.lose_the_state()
+    shutil.rmtree(boxed.place)
+    boxed.place.mkdir()
+    run = lambda *words, **more: subprocess.run(["git", "-c", "user.name=x", "-c", "user.email=x", *words], cwd=boxed.tmp / "false", check=True, capture_output=True, **more).stdout
+    (boxed.tmp / "false").mkdir()
+    run("init", "-q", "-b", "box")
+    run("commit", "-q", "--allow-empty", "-m", json.dumps({"../outside": {"path": "/x"}}))
+    run("bundle", "create", "-q", "../false.bundle", "refs/heads/box")
+    half = boxed.age("-y", give=(boxed.tmp / "gone/key").read_bytes(), program="age-keygen").decode().strip()
+    (boxed.place / "000001-20270101T000000Z-full.age").write_bytes(boxed.age("-r", half, give=(boxed.tmp / "false.bundle").read_bytes()))
+    (boxed.state / "box").mkdir()
+    shutil.copy(boxed.tmp / "gone/key", boxed.state / "box/key")
+    assert "no name for a folder" in boxed.box("back", "smith--one", boxed.tmp / "in/back", code=1)
+    assert not (boxed.tmp / "in/outside").exists()
+
+
+def test_another_file_in_the_folder_does_not_touch_the_numbers(boxed):
+    boxed.box("add", boxed.notes)
+    (boxed.place / "999999-20270101T000000Z.age").write_bytes(b"x")
+    (boxed.notes / "diary.md").write_text("two\n")
+    boxed.box("add", boxed.notes)
+    assert [name[:6] for name in boxed.files()] == ["000001", "000002", "999999"]
+
+
+def test_an_old_file_under_a_newer_name_brings_no_old_state_back(boxed):
+    boxed.box("add", boxed.notes)
+    (boxed.notes / "diary.md").write_text("new\n")
+    boxed.save()
+    shutil.copy(boxed.place / boxed.files()[0], boxed.place / "000900-20270101T200000Z-full.age")
+    boxed.lose_the_state()
+    (boxed.state / "box").mkdir()
+    shutil.copy(boxed.tmp / "gone/key", boxed.state / "box/key")
+    boxed.box("back", "smith--one", boxed.tmp / "back")
+    assert (boxed.tmp / "back/notes/diary.md").read_text() == "new\n"
+
+
+def test_the_numbers_go_on_past_six_digits(boxed):
+    boxed.box("add", boxed.notes)
+    boxed.lose_the_state()
+    (boxed.place / boxed.files()[0]).rename(boxed.place / "999999-20270101T000000Z-full.age")
+    there = boxed.new_machine()
+    boxed.box("back", "smith--one", boxed.tmp / "back", **there)
+    for text in ("two\n", "three\n"):
+        (boxed.tmp / "back/notes/diary.md").write_text(text)
+        boxed.box("add", boxed.tmp / "back/notes", **there)
+    boxed.box("back", "smith--one", boxed.tmp / "last", **there)
+    assert (boxed.tmp / "last/notes/diary.md").read_text() == "three\n"
+
+
+def test_after_a_recovery_add_waits_until_the_copy_is_in_sync(boxed):
+    boxed.bound(SYNC_SECONDS="1")
+    boxed.box("add", boxed.notes)
+    there = boxed.new_machine()
+    boxed.box("back", "smith--one", boxed.tmp / "back", **there)
+    marker = boxed.tmp / "machine/commons/smith--one/home/not-in-sync"
+    marker.touch()
+    assert "not in sync" in boxed.box("add", boxed.tmp / "back/notes", code=1, **there)
+    assert len(boxed.files()) == 1
+    boxed.bound(SYNC_SECONDS="30")
+    threading.Timer(1, marker.unlink).start()
+    boxed.box("add", boxed.tmp / "back/notes", **there)
+    assert len(boxed.files()) == 2
+
+
+@pytest.mark.parametrize("before", [True, False])
+def test_an_interrupted_back_can_be_done_again(boxed, before):
+    boxed.box("add", boxed.notes)
+    boxed.spare(("keeper-a", "keeper-b"))
+    boxed.lose_the_state()
+    halves = boxed.halves()
+    program = boxed.plugin / "bin/commons"
+    whole, step = program.read_text(), "os.replace(repository, box.git)"
+    assert step in whole
+    program.write_text(whole.replace(step, f"os._exit(9); {step}" if before else f"{step}; os._exit(9)"))
+    boxed.box("back", "smith--one", *halves, boxed.tmp / "back", code=9)
+    program.write_text(whole)
+    boxed.box("back", "smith--one", boxed.tmp / "again")
+    assert "Not saved here: notes" in boxed.box()
+    assert "first line" in (boxed.tmp / "again/notes/diary.md").read_text()
+
+
 def test_after_enough_files_a_full_one_replaces_them_and_older_states_stay(boxed):
     boxed.bound(FILES_BOUND="2", LOOK_SECONDS="0.1", TIDY_SECONDS="0.2")
     boxed.box("add", boxed.notes)

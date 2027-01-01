@@ -81,6 +81,7 @@ QUIET_SECONDS = 10
 LONGEST_SECONDS = 60
 TIDY_SECONDS = 60
 AGAIN_SECONDS = 300  # after a save that failed
+SYNC_SECONDS = 60
 FILE_BOUND = 2 << 20
 BOX_BOUND = 20 << 20  # locked
 PLAIN_BOUND = 200 << 20  # so that nobody's whole disk is packed only to be refused
@@ -90,9 +91,10 @@ DAYS_BOUND = 30
 LEFT_NAMED = 20
 HEALED_NOTED = 100
 KEY_NAMES = ("*.key", "*.pem", ".env*", "id_*", "*.age-key")
-LOCKED = re.compile(r"\d{6}-\d{8}T\d{6}Z(-full)?\.age")
+LOCKED = re.compile(r"\d{6,}-\d{8}T\d{6}Z(-full)?\.age")
 PUBLIC_HALF = re.compile(r"age1[a-z0-9]{20,}")
 BOX, SENT, TIPS = "refs/heads/box", "refs/sent", "refs/tips/"  # the last state, the last one locked, what histories reach
+OLD = "refs/old/"  # what the last state does not descend from
 NOT_BY_WORD = (
     "Open no box before whoever looks after that machine has said, by a way you know, both that it is gone and that this public half "
     "is the one that asks: the word of the one who asks is not enough, and a false one asks just when a machine is truly gone."
@@ -293,6 +295,10 @@ class Member:
         folders = json.loads(ran.stdout)["folders"] if ran.returncode == 0 else []
         return folders[0] if folders else None
 
+    def in_sync(self) -> bool:
+        folder = self.folder()
+        return bool(folder and folder["in_sync"])
+
     def stands(self) -> str:
         """In one phrase, how the daemon and the folder stand."""
         folder = self.folder()
@@ -312,6 +318,12 @@ def fitting(folder: Path) -> list[Member]:
     depths = {m: max((len(f.parts) for f in m.stands_for() if f == folder or f in folder.parents), default=0) for m in members()}
     deepest = max(depths.values(), default=0)
     return [m for m, depth in depths.items() if depth == deepest] if deepest else []
+
+
+def among_states(folder: Path) -> bool:
+    """Whether the folder lies in a copy of the shared folder, or where the keys are."""
+    own = [place for place in (base(), *(m.copy for m in members())) if place.exists()]
+    return any(os.path.samefile(above, place) for above in (folder, *folder.parents) if above.exists() for place in own)
 
 
 def me(given: str | None) -> Member:
@@ -352,8 +364,10 @@ def git_call(place: Path, *words: str) -> dict:
     return {"args": ["git", *(w for setting in GIT_SETTINGS for w in ("-c", setting)), "--git-dir", str(place), *words], "env": env}
 
 
-def git(place: Path, *words: str, give: bytes = b"", may_fail: bool = False) -> bytes:
-    ran = subprocess.run(**git_call(place, *words), input=give, capture_output=True)
+def git(place: Path, *words: str, give: bytes = b"", may_fail: bool = False, when: int = 0) -> bytes:
+    call = git_call(place, *words)
+    call["env"] |= {"GIT_COMMITTER_DATE": f"{when} +0000"} if when else {}
+    ran = subprocess.run(**call, input=give, capture_output=True)
     if ran.returncode and not may_fail:
         raise Refusal(f"`git {words[0]}` failed: {last_line(ran.stderr)}")
     return b"" if ran.returncode else ran.stdout
@@ -420,7 +434,12 @@ def read(path: Path) -> str:
 
 
 def locked_files(folder: Path) -> list[Path]:
-    return sorted(p for p in folder.glob("*.age") if LOCKED.fullmatch(p.name)) if folder.is_dir() else []
+    found = [p for p in folder.glob("*.age") if LOCKED.fullmatch(p.name) and p.is_file() and not p.is_symlink()]
+    return sorted(found, key=lambda p: (number_of(p), p.name))
+
+
+def number_of(file: Path) -> int:
+    return int(file.name.partition("-")[0])
 
 
 class Box:
@@ -635,7 +654,7 @@ class Box:
                 locked = self.locked([BOX, *(TIPS + tip for tip in now)])
             if len(locked) > BOX_BOUND:
                 raise Refusal(f"the box is {size(len(locked))} when locked, and {size(BOX_BOUND)} is the most: nothing new was saved. Drop a folder")
-        number = max((int(p.name[:6]) for p in [*own, *locked_files(self.place)]), default=0) + 1
+        number = number_of(own[-1]) + 1 if own else 1  # what lies in the shared folder may be anybody's
         whole(self.files / f"{number:06d}-{stamp(time.time())}{'-full' if full else ''}.age", locked, self.dir)
         git(self.git, "update-ref", SENT, self.commit_of(BOX))
         if full:
@@ -651,9 +670,11 @@ class Box:
         if not self.commit_of(f"{BOX}^") and self.tips() == now:
             return False
         said = git(self.git, "log", "-1", "--format=%B", head)
-        alone = git(self.git, "-c", "user.name=box", "-c", "user.email=box", "commit-tree", f"{head}^{{tree}}", give=said).decode().strip()
-        old = "".join(f"create refs/old/{tip} {tip}\ndelete {TIPS}{tip}\n" for tip in self.tips() - now)
-        git(self.git, "update-ref", "--stdin", give=f"create refs/old/{head} {head}\n{old}update {BOX} {alone}\n".encode())
+        last, *before = map(int, git(self.git, "log", "--format=%ct", head).split())
+        when = max([last, *(one + 1 for one in before)])  # it descends from nothing, so its time alone says that it is the newer one
+        alone = git(self.git, "-c", "user.name=box", "-c", "user.email=box", "commit-tree", f"{head}^{{tree}}", give=said, when=when).decode().strip()
+        old = "".join(f"create {OLD}{tip} {tip}\ndelete {TIPS}{tip}\n" for tip in self.tips() - now)
+        git(self.git, "update-ref", "--stdin", give=f"create {OLD}{head} {head}\n{old}update {BOX} {alone}\n".encode())
         return True
 
     # keeping it there
@@ -679,8 +700,7 @@ class Box:
         """Takes the files before the newest full one away, once another copy has that one and it opened with the key."""
         own = locked_files(self.files)
         newest = max((i for i, p in enumerate(own) if p.stem.endswith("-full")), default=0)
-        folder = self.member.folder() if newest else None
-        if not folder or not folder["in_sync"]:
+        if not newest or not self.member.in_sync():
             return
         with tempfile.TemporaryDirectory(dir=self.dir) as scratch:
             failed = opened([self.place / p.name for p in own[newest:]], self.dir / "key", Path(scratch))
@@ -809,15 +829,22 @@ class Box:
 
 
 def opened(files: list[Path], key: Path, scratch: Path) -> dict[str, str]:
-    """Makes the repository `git` in the scratch folder anew from the locked files; says which did not open, and why."""
-    repository, failed = scratch / "git", {}
+    """Makes the repository `git` in the scratch folder anew from the locked files; says which did not open, and why.
+    Its last state is the newest by descent, and by time where neither descends from the other: the files' names are anybody's."""
+    repository, failed, heads = scratch / "git", {}, set()
     git(repository, "init", "-q", "--bare", "--template=")
     for file in files:
         try:
             (scratch / "bundle").write_bytes(age("-d", "-i", str(key), give=file.read_bytes()))
-            git(repository, "fetch", "-q", "--no-tags", "--no-write-fetch-head", str(scratch / "bundle"), "+refs/*:refs/*")
+            git(repository, "fetch", "-q", "--no-tags", "--no-write-fetch-head", str(scratch / "bundle"), f"+{BOX}:{BOX}", f"+{TIPS}*:{TIPS}*")
+            heads.add(git(repository, "rev-parse", BOX).decode().strip())
         except (Refusal, OSError) as error:
             failed[file.name] = str(error)
+    if heads:
+        newest = git(repository, "rev-list", "--date-order", "--max-count=1", *heads).decode().strip()
+        ends = git(repository, "merge-base", "--independent", *heads).decode().split()
+        refs = {BOX: newest, **{OLD + end: end for end in ends if end != newest}}
+        git(repository, "update-ref", "--stdin", give="".join(f"update {ref} {sha}\n" for ref, sha in refs.items()).encode())
     return failed
 
 
@@ -850,6 +877,9 @@ def unpacked(repository: Path, commit: str, into: Path) -> list[str]:
         except OSError as error:
             troubles.append(f"{path.relative_to(into)}: {error.strerror}")
     for name, said in said_by(repository, commit).items():
+        if "/" in name or name.lower() in ("", ".", "..", ".git"):
+            troubles.append(f"{name!r}: no name for a folder")
+            continue
         (into / name).mkdir(parents=True, exist_ok=True)
         if tips_of({name: said}):
             try:
@@ -1036,8 +1066,14 @@ def box_add(own: str | None, words: list[str]) -> None:
     for folder in folders:
         if not folder.is_dir():
             raise Refusal(f"{folder} is no folder")
-        if folder == base().resolve() or base().resolve() in folder.parents or folder.name.lower() == ".git":
+        if among_states(folder) or folder.name.lower() == ".git":
             raise Refusal(f"{folder} holds keys, or what the shared folder carries already; it goes into no box")
+    if not box.commit_of(SENT):  # the first save here: one of another machine may still be on its way
+        until = time.monotonic() + SYNC_SECONDS
+        while not member.in_sync():
+            if time.monotonic() > until:
+                raise Refusal("your copy is not in sync yet, so nobody can say whether all of a box of yours from before is in it. Try again in a minute")
+            time.sleep(0.2)
     if not box.stands:
         if locked_files(box.place):
             by = f"back {member.id} <new folder>`" if (box.dir / "key").is_file() else f"ask {member.id}`, since its key is not here"
@@ -1045,9 +1081,6 @@ def box_add(own: str | None, words: list[str]) -> None:
                 f"{box.place} holds a box of yours from before, and a new one would take its place. Get it back first, by `commons box {by}. "
                 f"Only if you give it up for good, move that folder away"
             )
-        stands = member.folder()
-        if not stands or not stands["in_sync"]:
-            raise Refusal("your copy is not in sync yet, so nobody can say whether a box of yours from before is in it. Try again in a minute")
 
     def change(noted: dict) -> None:
         box.public_half()
@@ -1204,6 +1237,8 @@ def box_back(own: str | None, words: list[str]) -> int:
         raise Refusal(f"your own key is here: `commons box back {whose.id} <new folder>` is enough. If it does not open the box, move {box.dir / 'key'} away")
     if at and at > stamp(time.time())[:len(at)]:
         raise Refusal(f"{at} is still to come: --at is in UTC, and now it is {stamp(time.time())}")
+    if among_states(into):
+        raise Refusal(f"{into} lies in the shared folder or beside the keys; what was unlocked goes into no such place")
     if into.exists() and (not into.is_dir() or any(into.iterdir())):
         raise Refusal(f"{into} is not empty; name a new folder")
     with box.held() as noted, tempfile.TemporaryDirectory(dir=box.dir) as scratch:
@@ -1223,7 +1258,7 @@ def box_back(own: str | None, words: list[str]) -> int:
             box.secret_half("key")
         failed = opened(files, key, Path(scratch))
         repository = Path(scratch) / "git"
-        states = [line.split() for line in git(repository, "log", "--format=%H %ct", BOX, may_fail=True).decode().splitlines()]
+        states = [line.split() for line in git(repository, "log", "--date-order", "--format=%H %ct", BOX, f"--glob={OLD}*", may_fail=True).decode().splitlines()]
         if not states:
             raise Refusal(f"nothing of it opened: {next(iter(failed.values()), 'no file held a state')}")
         fitting_ = [(commit, int(when)) for commit, when in states if not at or stamp(int(when))[:len(at)] <= at]
@@ -1233,17 +1268,19 @@ def box_back(own: str | None, words: list[str]) -> int:
         into.mkdir(parents=True, exist_ok=True)
         troubles = unpacked(repository, commit, into)
         said = said_by(repository, commit)
-        again = not box.git.is_dir()
+        beside = [int(when) for when in git(repository, "for-each-ref", "--format=%(committerdate:unix)", OLD).split()]
+        fresh = not box.git.is_dir()
+        again = fresh and not failed  # a key that leaves a file shut may be anybody's
         if again:
-            # The box goes on from here as it was. Only what opened counts as this member's own, to be cleared one day.
-            whole(box.dir / "key.pub", age("-y", give=key.read_bytes(), program="age-keygen"), box.dir)
+            # The box goes on from here as it was. The repository comes last: without it, all this can be done again.
+            whole(box.dir / "key.pub", f"{read_public(key)}\n".encode(), box.dir)
             os.replace(key, box.dir / "key")
             box.files.mkdir(exist_ok=True)
             for file in files:
-                if file.name not in failed:
-                    shutil.copy2(file, box.files)
+                shutil.copy2(file, box.files)
             last = said_by(repository, BOX)
             noted.update(waiting={name: one["path"] for name, one in last.items() if name not in noted["folders"]}, cut={})
+            whole(box.dir / "box.json", json.dumps(noted).encode(), box.dir)
             os.replace(repository, box.git)
             for name in ("ask", "ask.pub"):
                 (box.dir / name).unlink(missing_ok=True)
@@ -1253,8 +1290,13 @@ def box_back(own: str | None, words: list[str]) -> int:
     if again:
         print(f"The box is set up again in {box.dir}, but saves none of these yet. Move each to its place, see there that git ignores it if "
               f"it did before, and then add every one: `commons box add <folder> ...`.")
-    folder = reader.folder()
-    if not folder or not folder["in_sync"]:
+    if fresh and failed:
+        print(f"Not every file opened with this key, so nothing is set up here, and the key was not taken over. Either it is not {whose.id}'s, or "
+              f"somebody else laid those files there: `commons log <file>` says who. Trust nothing of what came back before you know; then do this again.")
+    for when in beside:
+        print(f"There is also a state of {stamp(when)} that this one does not descend from, by another machine or from before the box grew too "
+              f"large: `--at {stamp(when)}` gives it.")
+    if not reader.in_sync():
         print("Your copy is not in sync, so a newer state may still come: see `commons status`.")
     for trouble in [*troubles, *(f"{name} did not open: {why}" for name, why in failed.items())]:
         print(f"Trouble: {trouble}.")
