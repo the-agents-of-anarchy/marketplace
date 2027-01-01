@@ -301,7 +301,28 @@ def path(own: str | None, words: list[str]) -> None:
 
 
 def status(own: str | None, words: list[str]) -> int:
-    return passed_on(me(words[0] if words else own), "status")
+    member = me(words[0] if words else own)
+    code = passed_on(member, "status")
+    folder = member.folder()
+    if folder:
+        print(ways(folder["members"]))
+    return code
+
+
+def ways(others: list[dict]) -> str:
+    """One line on how the bytes went since the daemon started, naming each member that only the relay reached."""
+    direct, relay = (sum(m.get(way, 0) for m in others) for way in ("direct_bytes", "relay_bytes"))
+    line = f"Since the daemon started: {size(direct)} directly, {size(relay)} by the relay."
+    relayed = [m["agent"] if m["agent"] != "?" else m["device"][:12] for m in others if m.get("relay_bytes") and not m.get("direct_bytes")]
+    return f"{line} By the relay alone: {', '.join(relayed)}." if relayed else line
+
+
+def size(count: float) -> str:
+    for unit in ("B", "KiB", "MiB"):
+        if count < 1024:
+            return f"{count:.0f} {unit}"
+        count /= 1024
+    return f"{count:.1f} GiB"
 
 
 def passed_on(member: Member, *words: str) -> int:

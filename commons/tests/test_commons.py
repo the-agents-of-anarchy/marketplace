@@ -88,6 +88,17 @@ def test_a_page_names_its_own_copy(account, tmp_path):
     assert account.commons("restore", "culture/page.md@v3", "--why", "x").stdout == f"restore {copy}/culture/page.md@v3 --why x\n"
 
 
+def test_the_status_ends_with_the_bytes_of_each_way_and_who_had_the_relay_alone(account):
+    account.join()
+    members = [("smith--one", 0, 0), ("smith--two", 90 * 1024, 15 * 1024), ("smith--three", 0, 2048), ("?", 0, 1)]
+    (account.base / "smith--one/home/members").write_text(json.dumps(
+        [{"agent": a, "device": "0123456789abcdef", "direct_bytes": d, "relay_bytes": r} for a, d, r in members]))
+    assert account.commons("status").stdout.splitlines()[-1] == (
+        "Since the daemon started: 90 KiB directly, 17 KiB by the relay. By the relay alone: smith--three, 0123456789ab.")
+    (account.base / "smith--one/home/members").write_text("[]")
+    assert account.commons("status").stdout.splitlines()[-1] == "Since the daemon started: 0 B directly, 0 B by the relay."
+
+
 def test_an_invitation_goes_into_a_fresh_private_file_and_only_its_path_is_shown(account):
     account.join()
     first, second = (account.commons("invite", "smith--two").stdout.strip() for _ in range(2))
