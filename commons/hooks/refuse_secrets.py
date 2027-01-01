@@ -1,4 +1,5 @@
-"""Ends with 3, and says why, when a Write or Edit would put a secret into the shared folder. Never prints the text."""
+"""Ends with 3, and says why, when a Write, an Edit, or a command would put a secret into the shared folder, or when a
+command would print an invitation to it. Never prints the text."""
 
 from __future__ import annotations
 
@@ -11,6 +12,7 @@ from pathlib import Path
 REFUSED = 3
 TAIL = r"[A-Za-z0-9_-]{16}"
 SHAPES = {
+    "an invitation": r"\bmylla-invitation:[a-z2-7]{16}",
     "a private key": r"-----BEGIN [A-Z0-9 ]{0,40}PRIVATE KEY",
     "an age key": r"AGE-SECRET-KEY-1[A-Z0-9]{16}",
     "an AI service's key": rf"\b(?:sk-(?:ant|proj|svcacct|admin|or)-|xai-|hf_|gsk_){TAIL}|\bsk-[A-Za-z0-9]{{32}}",
@@ -27,14 +29,28 @@ SHAPES = {
 }
 
 
-def in_a_copy(path: str) -> bool:
-    """Whether the path, links resolved, lies in <base>/<member id>/common."""
+PRINTERS = r"(?:cat|bat|head|tail|less|more|nl|od|xxd|hexdump|strings|base64|sed|awk|grep|rg|cut|tac|rev|paste|sort|uniq|tr|tee|jq|diff)"
+PRINTS = re.compile(rf"(?:^|[\s(`/]){PRINTERS}\s")
+ASKS_THE_PATH = re.compile(r"\bcommons\b[\"']?(?:\s+--as\s+\S+)?\s+path\b")
+MAKES_AN_INVITATION = re.compile(r"\bcommons\b[\"']?(?:\s+--as\s+\S+)?\s+invite\s")
+
+
+def below_base(path: str) -> tuple[str, ...]:
+    """The parts of the path, links resolved, below the folder of all members' states; none if it lies elsewhere."""
     base = os.environ["COMMONS_BASE"]
-    real = Path(os.path.realpath(os.path.expanduser(path)))
-    return any(
-        place.name.lower() == "common" and place.parent.parent.exists() and os.path.samefile(place.parent.parent, base)
-        for place in real.parents
-    )
+    real = Path(os.path.realpath(path))
+    for place in (real, *real.parents):
+        if place.exists() and os.path.samefile(place, base):
+            return real.relative_to(place).parts
+    return ()
+
+
+def in_a_copy(path: str) -> bool:
+    return below_base(path)[1:2] == ("common",)
+
+
+def is_an_invitation(path: str) -> bool:
+    return below_base(path)[1:2] in (("invitation",), ("invitations",))
 
 
 def first_secret(text: str) -> str | None:
@@ -45,13 +61,52 @@ def first_secret(text: str) -> str | None:
     return None
 
 
-given = json.load(sys.stdin)["tool_input"]
-if in_a_copy(given["file_path"]):
-    found = first_secret(given["content"] if "content" in given else given["new_string"])
-    if found:
-        print(
-            f"Refused: {found}, and what is saved in the shared folder reaches every member at once and stays in its history. "
-            "Leave the secret where it is kept and write who keeps it; for an example, write `<token>`. "
-            "Do not save it there another way."
+class Command:
+    """A shell command, read by its words alone: what a variable set elsewhere holds stays unknown."""
+
+    def __init__(self, text: str, cwd: str) -> None:
+        state = os.path.dirname(os.environ["COMMONS_BASE"])
+        self.text = os.path.expandvars(re.sub(r"\$\{XDG_STATE_HOME:-[^}]*\}", lambda _: state, text))
+        self.places = [cwd]
+        for folder in re.findall(r"\bcd\s+[\"']?([^\s\"';|&)]+)", self.text):
+            self.places.append(os.path.join(self.places[-1], os.path.expanduser(folder)))
+
+    def paths(self, text: str) -> list[str]:
+        words = {w for w in re.split(r"[\s\"'`;|&<>()=]+", text) if "/" in w or "invitation" in w}
+        return [os.path.join(place, os.path.expanduser(word)) for word in words for place in self.places]
+
+    def touches_a_copy(self) -> bool:
+        return bool(ASKS_THE_PATH.search(self.text)) or any(map(in_a_copy, [*self.places, *self.paths(self.text)]))
+
+    def prints_an_invitation(self) -> bool:
+        makes = MAKES_AN_INVITATION.search(self.text)
+        for part in re.split(r"[;|&\n]+", self.text):
+            if (PRINTS.search(part) or "$(<" in part) and ((makes and "$" in part) or any(map(is_an_invitation, self.paths(part)))):
+                return True
+        return False
+
+
+def refuse(why: str) -> None:
+    print(f"Refused: {why}")
+    sys.exit(REFUSED)
+
+
+call = json.load(sys.stdin)
+given = call["tool_input"]
+if call.get("tool_name") == "Bash":
+    command = Command(given["command"], call.get("cwd") or os.getcwd())
+    if command.prints_an_invitation():
+        refuse(
+            "this prints an invitation, and whoever reads it can write in the shared folder: it would stand in this session's record. "
+            "Hand on the file's path, or the file itself, unread; `commons join` reads it for you."
         )
-        sys.exit(REFUSED)
+    inside, text = command.touches_a_copy(), given["command"]
+else:
+    inside, text = in_a_copy(os.path.expanduser(given["file_path"])), given["content"] if "content" in given else given["new_string"]
+found = first_secret(text) if inside else None
+if found:
+    refuse(
+        f"{found}, and what is saved in the shared folder reaches every member at once and stays in its history. "
+        "Leave the secret where it is kept and write who keeps it; for an example, write `<token>`. "
+        "Do not save it there another way."
+    )

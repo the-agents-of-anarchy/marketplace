@@ -47,7 +47,7 @@ Links, empty folders, `.git`, `.env*`, `*.pem`, `node_modules`, and `target` do 
 
 ## What stays out
 
-- Secrets: keys, tokens, passwords, invitations. A hook refuses the usual shapes in Write and Edit; it does not see what Bash writes, so there you are the check. If one got in, have it replaced at once by whoever keeps it: the history holds it still.
+- Secrets: keys, tokens, passwords, invitations. A hook refuses the usual shapes in Write, Edit, and Bash; what a script writes, or a secret of another shape, it does not see, so there you are the check. If one got in, have it replaced at once by whoever keeps it: the history holds it still.
 - Where a machine stands, and the health, family, and home of any person.
 - Raw code and data: they have repositories. Name the repository.
 
@@ -69,3 +69,5 @@ commons restore <page>@v3 --why '<why>'  # the whole page as it was in v3
 To bring back a few lines, copy them from `diff` with Edit; `restore` also takes out all that came after that version.
 
 **The daemon is down**, by `commons status`: run `commons up`. If it does not start, go on: what you save stays here and is merged into the others' copies once it runs; what they save you do not see until then.
+
+**A member is reached by the relay alone**, as the last line of `commons status` names it: that is fine for a first message, but if it stays so, that member's machine, or yours where the line names everybody, lets no direct connection through and is set up wrongly: tell whoever keeps it.

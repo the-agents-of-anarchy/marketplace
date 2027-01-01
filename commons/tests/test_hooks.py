@@ -11,6 +11,7 @@ HOOKS = json.loads((PLUGIN / "hooks" / "hooks.json").read_text())["hooks"]
 # Put together here, so that no scan of this repository takes them for real ones.
 TAIL = "a1B2" * 10
 SECRETS = {
+    "an invitation": "mylla-" + "invitation:" + "abcd2345" * 8,
     "a private key": "-----BEGIN OPENSSH " + "PRIVATE KEY-----",
     "an age key": "AGE-SECRET-" + "KEY-1" + "Q" * 58,
     "an AI service's key": "sk-" + "ant-api03-" + TAIL,
@@ -107,6 +108,67 @@ def test_a_check_that_cannot_run_refuses_even_plain_text(hook, account, copy):
 
 def test_a_call_that_the_hook_cannot_read_passes(hook, copy):
     assert hook("PreToolUse", "no json").returncode == 0
+
+
+def bash(command, cwd="/"):
+    return {"tool_name": "Bash", "cwd": str(cwd), "tool_input": {"command": command}}
+
+
+@pytest.mark.parametrize("command", [
+    "echo 'SECRET' >> {copy}/commons.md",
+    "echo 'SECRET' >> ~/.local/state/commons/smith--one/common/new/page.md",
+    "echo 'SECRET' >> ${{XDG_STATE_HOME:-$HOME/.local/state}}/commons/smith--one/common/x.md",
+    "echo 'SECRET' >> {home}/link.md",
+    "C=$(commons path); echo 'SECRET' >> $C/commons.md",
+    "echo 'SECRET' >> \"$(/opt/commons/bin/commons --as smith--one path)/commons.md\"",
+    "cd {copy} && echo 'SECRET' >> commons.md",
+])
+@pytest.mark.parametrize("python_runs", [True, False])
+def test_a_command_that_touches_a_copy_may_hold_no_secret(hook, account, copy, command, python_runs):
+    secret = SECRETS["a GitHub token"]
+    command = command.format(copy=copy, home=account.home).replace("SECRET", secret)
+    if not python_runs:
+        if "link.md" in command:
+            pytest.skip("without python3 a link named in a command is not followed")
+        account.stub("python3", BROKEN)
+    ran = hook("PreToolUse", bash(command))
+    assert ran.returncode == 2 and secret not in ran.stderr + ran.stdout
+
+
+def test_the_folder_a_command_runs_in_counts(hook, copy, account):
+    command = f"echo {SECRETS['a GitHub token']} >> commons.md"
+    assert hook("PreToolUse", bash(command, copy)).returncode == 2
+    assert hook("PreToolUse", bash(command, copy / "culture")).returncode == 2
+    assert hook("PreToolUse", bash(command, account.work)).returncode == 0
+
+
+def test_a_plain_command_passes_in_a_copy(hook, copy):
+    for command in [f"grep -ri worktree {copy}", f"printf -- '- %s\\n' 'a lesson' >> {copy}/commons.md", "commons path"]:
+        assert hook("PreToolUse", bash(command)).returncode == 0, command
+
+
+PRINTING = [
+    "cat {state}/invitation", "head -1 ~/.local/state/commons/smith--one/invitation", "cd {state} && less invitation",
+    "ls {state}; base64 < {state}/invitation", "echo $(<{state}/invitation)", "cat {state}/invitations/smith--two.ab12",
+    "cat \"$(commons invite smith--two)\"", "I=$(commons invite smith--two); cat $I",
+]
+HANDLING = [
+    "commons invite smith--two", "ls -l {state}/invitation", "cp {state}/invitations/smith--two.ab12 /tmp/for-two",
+    "commons join smith--two {state}/invitations/smith--two.ab12", "cat {state}/daemon.log", "cat {state}/common/commons.md",
+    "cat /elsewhere/invitation", "grep -r invitation {state}/common",
+]
+
+
+@pytest.mark.parametrize("command", PRINTING)
+def test_a_command_that_prints_an_invitation_is_refused(hook, copy, command):
+    ran = hook("PreToolUse", bash(command.format(state=copy.parent)))
+    assert ran.returncode == 2 and "prints an invitation" in ran.stderr
+
+
+@pytest.mark.parametrize("command", HANDLING)
+def test_an_invitation_may_be_handled_unread(hook, copy, command):
+    ran = hook("PreToolUse", bash(command.format(state=copy.parent)))
+    assert ran.returncode == 0, ran.stderr
 
 
 def test_the_start_without_a_copy_names_the_join_in_one_line(start):
