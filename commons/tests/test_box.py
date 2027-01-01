@@ -1,4 +1,5 @@
 import fcntl
+import hashlib
 import json
 import os
 import re
@@ -482,9 +483,35 @@ def test_a_half_that_names_another_member_is_refused(boxed):
         assert not list((boxed.account.base / keeper / "box").glob("given/*"))
 
 
+def test_nobody_else_can_read_the_public_key_that_files_are_locked_to(boxed):
+    (programs,) = (boxed.account.home / ".local/share/commons/bin").iterdir()
+    calls = boxed.tmp / "calls"  # the command lines, which every account of a machine can read
+    (programs / "age").rename(programs / "age-itself")
+    (programs / "age").write_text(f'#!/bin/sh\necho "$@" >>"{calls}"\nexec "{programs}/age-itself" "$@"\n')
+    (programs / "age").chmod(0o755)
+    boxed.bound(LOOK_SECONDS="0.1", QUIET_SECONDS="0.1")
+    said = boxed.box("add", boxed.notes) + boxed.spare(("keeper-a", "keeper-b"))
+    (boxed.notes / "diary.md").write_text("two\n")
+    boxed.account.until(lambda: len(boxed.files()) == 2)
+    public = (boxed.state / "box/key.pub").read_text().strip()
+    opened = [boxed.age("-d", "-i", boxed.account.base / keeper / "box/keeper", give=(boxed.place / f"spare/keeper-a+keeper-b/{keeper}.age").read_bytes()) for keeper in ("keeper-a", "keeper-b")]
+    assert [json.loads(half)["key"] for half in opened] == [hashlib.sha256(public.encode()).hexdigest()] * 2
+    said += boxed.box() + boxed.box("check") + boxed.half_of("keeper-a") + (boxed.state / "box/watch.log").read_text()
+    hook = [sys.executable, boxed.plugin / "hooks/session_start.py"]
+    said += subprocess.run([*map(str, hook)], input=json.dumps({"cwd": str(boxed.account.work)}), capture_output=True, text=True, env=boxed.account.env(COMMONS_MEMBER="smith--one")).stdout
+    boxed.lose_the_state()
+    asked = boxed.box("ask", "smith--one")
+    said += asked + boxed.box("give", "smith--one", asked.splitlines()[0], "keeper-b", member="keeper-a")
+    said += boxed.box("back", "smith--one", *boxed.halves(), boxed.tmp / "back")
+    shared = [file for file in (boxed.state / "common").rglob("*") if file.is_file()]
+    places = {"what is printed": said, "a command line": calls.read_text(), "a name": str(shared), "a half": str(opened)}
+    places |= {f"{file}": file.read_bytes().partition(b"\n")[2].decode("latin-1") for file in shared}  # the stand-in's first line, which age does not write, names the key
+    assert "Your copy of the society's shared folder" in said and [where for where, text in places.items() if public in text] == []
+
+
 def false_half(boxed, keeper):
     """A half of a key of the attacker's own, for the right member and pair, locked to the right keeper."""
-    half = {"member": "smith--one", "pair": "keeper-a+keeper-b", "key": "age1" + "0" * 64, "part": "00" * 74}
+    half = {"member": "smith--one", "pair": "keeper-a+keeper-b", "key": "0" * 64, "part": "00" * 74}
     return boxed.age("-r", boxed.half_of(keeper).partition("=")[2], give=json.dumps(half).encode())
 
 

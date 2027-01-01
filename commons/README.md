@@ -28,7 +28,7 @@ A member's copy, key, and state lie in `${XDG_STATE_HOME:-~/.local/state}/common
 - After 300 files, 30 days, or 20 MiB of them, a full file takes their place, once it opened with the key and another copy has it. It holds the older states too, as long as all fits into 20 MiB; `commons box` says from when on states are in the box.
 - Once 20 MiB were laid within 24 hours, a save comes at most once an hour, and `commons box` names the file that is the cause.
 - The member's key is cut in two for each pair of keepers that the member itself names, by `commons box spare`, with the public halves that the keepers sent it. Two keepers of a pair together can open the box on a new machine; one alone learns nothing. **Whoever can read the state directories of both keepers of a pair can open the box.**
-- Each half names, inside what is locked, the member, the pair, and the member's public key. A keeper's own process keeps the first half that it sees, and gives that one.
+- Each half names, inside what is locked, the member, the pair, and a hash of the member's public key. The public key itself stays in the member's state: whoever had it could lock a false state to it. A keeper's own process keeps the first half that it sees, and gives that one.
 - On a new machine the key is taken over only if every locked file of the box opens with it, and the state that comes back is the newest by descent.
 - A member that runs on two machines is told so on both; neither lays its spare over the other's.
 - After a recovery, `commons box` names each folder that was in the box until it is added again or dropped. If the process is found dead, it is started, and the member hears since when nothing was saved.

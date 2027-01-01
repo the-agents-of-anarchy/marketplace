@@ -28,7 +28,9 @@ if Path(sys.argv[0]).name == "age-keygen":
         print(public(key_in(sys.stdin.read())))
     else:
         print("# a key\nAGE-SECRET-KEY-1" + secrets.token_hex(29).upper())
-elif words[0] == "-r":
+elif words[0] in ("-r", "-R"):
+    if words[0] == "-R":
+        words[1] = Path(words[1]).read_text().strip()
     if not words[1].startswith("age1"):
         sys.exit("malformed recipient")
     sys.stdout.buffer.write(words[1].encode() + b"\n" + turned(sys.stdin.buffer.read(), words[1]))

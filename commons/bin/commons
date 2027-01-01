@@ -695,7 +695,8 @@ class Box:
 
     def locked(self, wanted: list[str]) -> bytes:
         bundle = git(self.git, "bundle", "create", "-q", "-", "--stdin", give="".join(f"{w}\n" for w in wanted).encode())
-        return age("-r", self.public_half(), give=bundle)
+        self.public_half()
+        return age("-R", str(self.dir / "key.pub"), give=bundle)  # by its file: every account of the machine can read a command line
 
     def start_over(self, now: set[str]) -> bool:
         """Leaves older states out of the box from here on; they stay in this member's own repository. False if there are none."""
@@ -795,7 +796,7 @@ class Box:
                 secret = self.secret_half("key")
                 one = hashlib.shake_256(f"{name}\n".encode() + secret).digest(len(secret))
                 for (keeper, half), part in zip(halves.items(), (one, joined(one, secret))):
-                    said = {"member": self.member.id, "pair": name, "key": self.public_half(), "part": part.hex()}
+                    said = {"member": self.member.id, "pair": name, "key": hash_of(self.public_half()), "part": part.hex()}
                     whole(self.files / "spare" / name / f"{keeper}.age", age("-r", half, give=json.dumps(said).encode()), self.dir)
                 noted["cut"][name] = halves
                 noted["problems"].pop(f"spare {name}", None)
@@ -989,6 +990,11 @@ def marks(path: Path) -> list:
         return [seen.st_size, seen.st_mtime_ns]
     except OSError:
         return [None, None]
+
+
+def hash_of(public: str) -> str:
+    """What a half says of the key: whoever had the public key itself could lock a false state to it."""
+    return hashlib.sha256(public.encode()).hexdigest()
 
 
 def joined(one: bytes, two: bytes) -> bytes:
@@ -1370,7 +1376,7 @@ def box_back(own: str | None, words: list[str]) -> int:
             key = Path(scratch) / "key"
             write_private(key, joined(*(bytes.fromhex(half["part"]) for half in (one, two))).decode("latin-1") + "\n")
             try:
-                fits = one["pair"] == two["pair"] and one["key"] == two["key"] == read_public(key)
+                fits = one["pair"] == two["pair"] and one["key"] == two["key"] == hash_of(read_public(key))
             except Refusal:
                 fits = False
             if not fits:
