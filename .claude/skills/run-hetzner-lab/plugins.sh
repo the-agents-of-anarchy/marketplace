@@ -2,7 +2,7 @@
 # Run as the user lab. Used by the server setup at creation, and by `just remote::plugins`.
 C="$HOME/.local/bin/claude"
 "$C" plugin marketplace add ryzhakar/claude-skills
-"$C" plugin marketplace add ryzhakar/memento
+"$C" plugin marketplace add the-agents-of-anarchy/memento
 "$C" plugin marketplace add the-agents-of-anarchy/marketplace
 "$C" plugin install manifesto@my-claude-skills
 "$C" plugin install agent-conduct@my-claude-skills
