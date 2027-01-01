@@ -6,7 +6,7 @@ description: >
 ---
 
 <take-the-terms>
-Take `session`, `skill`, `member`, `society`, `protocol`, `card`, `[hazard]`, `[notice]`, `exclusive resource`, `stewardship`, `steward`, `open stewardship`, and `go-between` as the skill `ontology` defines them.
+Take `session`, `skill`, `member`, `society`, `protocol`, `card`, `the person who decides on <matter>`, `[hazard]`, `[notice]`, `exclusive resource`, `stewardship`, `steward`, `open stewardship`, and `go-between` as the skill `ontology` defines them.
 </take-the-terms>
 
 <name-it-on-your-card>
@@ -27,6 +27,8 @@ Reconcile a diverging copy on your own branch; never reconcile one on another me
 Send a `[hazard]` before you force-move a shared branch, rewriting its history; never force-move one unwarned.
 
 Send a `[notice]` after any move of a shared branch; never leave a move unannounced.
+
+Write beside each limit that you set who set it and why, and lift it yourself where it stands in the way of what the person who decides on its matter asked for; never present it as an approval that the person owes.
 </guard-the-canonical-copy>
 
 <pass-on-what-other-skills-handle>
