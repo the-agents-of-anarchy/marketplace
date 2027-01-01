@@ -1,4 +1,6 @@
 import hashlib
+import importlib.machinery
+import importlib.util
 import io
 import json
 import os
@@ -9,6 +11,14 @@ import tarfile
 import pytest
 
 from conftest import PLUGIN
+
+
+@pytest.fixture
+def program():
+    loader = importlib.machinery.SourceFileLoader("commons", str(PLUGIN / "bin/commons"))
+    made = importlib.util.module_from_spec(importlib.util.spec_from_loader("commons", loader))
+    loader.exec_module(made)
+    return made
 
 
 def calls(account, member="smith--one"):
@@ -66,6 +76,21 @@ def test_down_kills_no_process_that_only_has_the_noted_number(account):
     ran = account.commons("down")
     assert ran.returncode == 1 and "did not start" in ran.stderr
     (account.base / "smith--one/daemon.pid").write_text(f"{daemon}\n")
+
+
+@pytest.mark.parametrize("gone", [ProcessLookupError, FileNotFoundError])
+def test_a_process_that_ends_between_two_looks_counts_as_ended(program, monkeypatch, tmp_path, gone):
+    def ended(*_):
+        raise gone
+
+    monkeypatch.setattr(program.Path, "exists", lambda _: True)  # as where there is /proc
+    monkeypatch.setattr(program.Path, "read_bytes", ended)
+    assert not program.Member.runs(1, "mark")
+    looks = iter([True, False])
+    monkeypatch.setattr(program.Member, "runs", lambda *_: next(looks))
+    monkeypatch.setattr(program.os, "kill", lambda *_: ended() if gone is ProcessLookupError else None)
+    (tmp_path / "pid").write_text("1\n")
+    assert program.Member("smith--one").end(tmp_path / "pid", "mark")
 
 
 def test_the_member_is_the_one_whose_folder_this_is(account, tmp_path):

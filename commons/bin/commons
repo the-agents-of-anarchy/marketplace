@@ -242,8 +242,10 @@ class Member:
     def runs(pid: int, mark: str) -> bool:
         """Whether the process is the one with this mark in its command, and not another that has its number by now."""
         if Path("/proc/self/cmdline").exists():  # a container often has no `ps`
-            line = Path(f"/proc/{pid}/cmdline")
-            shown = line.read_bytes().replace(b"\0", b" ").decode(errors="replace") if line.exists() else ""
+            try:
+                shown = Path(f"/proc/{pid}/cmdline").read_bytes().replace(b"\0", b" ").decode(errors="replace")
+            except (FileNotFoundError, ProcessLookupError):  # it may end while it is read
+                shown = ""
         else:
             shown = subprocess.run(["ps", "-ww", "-p", str(pid), "-o", "command="], capture_output=True, text=True).stdout
         return mark in shown
@@ -253,7 +255,8 @@ class Member:
         pid = int(noted.read_text()) if noted.is_file() else 0
         if not pid or not self.runs(pid, mark):
             return False
-        os.kill(pid, signal.SIGTERM)
+        with contextlib.suppress(ProcessLookupError):
+            os.kill(pid, signal.SIGTERM)
         until = time.monotonic() + STOP_SECONDS
         while self.runs(pid, mark):
             if time.monotonic() > until:
