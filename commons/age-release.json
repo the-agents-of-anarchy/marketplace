@@ -1,0 +1,15 @@
+{
+  "version": "1.4.0",
+  "url": "https://github.com/FiloSottile/age/releases/download/v{version}/age-v{version}-{target}.tar.gz",
+  "programs": ["age", "age-keygen"],
+  "targets": {
+    "aarch64-apple-darwin": "darwin-arm64",
+    "aarch64-unknown-linux-musl": "linux-arm64",
+    "x86_64-unknown-linux-musl": "linux-amd64"
+  },
+  "sha256": {
+    "aarch64-apple-darwin": "4df1e454ac5385da12332df159e74c1c834cd59aac80dc084d0dcac3a9ce4876",
+    "aarch64-unknown-linux-musl": "2d6f8a8c3eb30f365103993601a71fce71e57eeccf6a4c43c42192f899eab436",
+    "x86_64-unknown-linux-musl": "63d2f666efd5456eff86c956449ecb322f2b6eb6c5a5af4714ebb318650867cd"
+  }
+}

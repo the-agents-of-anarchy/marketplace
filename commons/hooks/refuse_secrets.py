@@ -14,7 +14,7 @@ TAIL = r"[A-Za-z0-9_-]{16}"
 SHAPES = {
     "an invitation": r"\bmylla-invitation:[a-z2-7]{16}",
     "a private key": r"-----BEGIN [A-Z0-9 ]{0,40}PRIVATE KEY",
-    "an age key": r"AGE-SECRET-KEY-1[A-Z0-9]{16}",
+    "an age key": r"AGE-SECRET-KEY-(?:[A-Z0-9]+-)?1[A-Z0-9]{16}",
     "an AI service's key": rf"\b(?:sk-(?:ant|proj|svcacct|admin|or)-|xai-|hf_|gsk_){TAIL}|\bsk-[A-Za-z0-9]{{32}}",
     "a GitHub token": rf"\b(?:gh[opsur]_|github_pat_){TAIL}",
     "a GitLab token": rf"\bglpat-{TAIL}",
@@ -91,22 +91,27 @@ def refuse(why: str) -> None:
     sys.exit(REFUSED)
 
 
-call = json.load(sys.stdin)
-given = call["tool_input"]
-if call.get("tool_name") == "Bash":
-    command = Command(given["command"], call.get("cwd") or os.getcwd())
-    if command.prints_an_invitation():
+def main() -> None:
+    call = json.load(sys.stdin)
+    given = call["tool_input"]
+    if call.get("tool_name") == "Bash":
+        command = Command(given["command"], call.get("cwd") or os.getcwd())
+        if command.prints_an_invitation():
+            refuse(
+                "this prints an invitation, and whoever reads it can write in the shared folder: it would stand in this session's record. "
+                "Hand on the file's path, or the file itself, unread; `commons join` reads it for you."
+            )
+        inside, text = command.touches_a_copy(), given["command"]
+    else:
+        inside, text = in_a_copy(os.path.expanduser(given["file_path"])), given["content"] if "content" in given else given["new_string"]
+    found = first_secret(text) if inside else None
+    if found:
         refuse(
-            "this prints an invitation, and whoever reads it can write in the shared folder: it would stand in this session's record. "
-            "Hand on the file's path, or the file itself, unread; `commons join` reads it for you."
+            f"{found}, and what is saved in the shared folder reaches every member at once and stays in its history. "
+            "Leave the secret where it is kept and write who keeps it; for an example, write `<token>`. "
+            "Do not save it there another way."
         )
-    inside, text = command.touches_a_copy(), given["command"]
-else:
-    inside, text = in_a_copy(os.path.expanduser(given["file_path"])), given["content"] if "content" in given else given["new_string"]
-found = first_secret(text) if inside else None
-if found:
-    refuse(
-        f"{found}, and what is saved in the shared folder reaches every member at once and stays in its history. "
-        "Leave the secret where it is kept and write who keeps it; for an example, write `<token>`. "
-        "Do not save it there another way."
-    )
+
+
+if __name__ == "__main__":
+    main()

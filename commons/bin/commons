@@ -64,49 +64,55 @@ def write_private(path: Path, text: str) -> None:
     path.chmod(0o600)
 
 
-# --- the program Mylla ---------------------------------------------------------------------------
+# --- the programs Mylla and age ------------------------------------------------------------------
 def target() -> str:
     machine = {"arm64": "aarch64", "aarch64": "aarch64", "x86_64": "x86_64"}.get(platform.machine(), platform.machine())
     return f"{machine}-{'apple-darwin' if sys.platform == 'darwin' else 'unknown-linux-musl'}"
 
 
-def mylla_at() -> Path | None:
-    """The program if it is here already."""
-    given = os.environ.get("COMMONS_MYLLA")
-    if given:
-        return Path(given)
-    version = json.loads((PLUGIN / "mylla-release.json").read_text())["version"]
-    path = xdg("XDG_DATA_HOME", "~/.local/share") / "commons" / "bin" / str(version) / "mylla"
-    return path if version and path.is_file() else None
+def release_of(name: str) -> tuple[dict, list[str], Path]:
+    """What the plugin pins of a program: the release, the files it takes from it, and the folder where they lie."""
+    release = json.loads((PLUGIN / f"{name}-release.json").read_text())
+    return release, release.get("programs", [name]), xdg("XDG_DATA_HOME", "~/.local/share") / "commons" / "bin" / str(release["version"])
 
 
-def fetched_mylla() -> Path:
-    here = mylla_at()
-    if here:
-        return here
-    release = json.loads((PLUGIN / "mylla-release.json").read_text())
+def fetched(name: str) -> Path:
+    """The folder that holds the program; fetched if it is not here yet."""
+    release, programs, folder = release_of(name)
+    if release["version"] and all((folder / program).is_file() for program in programs):
+        return folder
     version, wanted = release["version"], release["sha256"].get(target())
+    other_way = ", or name a `mylla` by COMMONS_MYLLA" if name == "mylla" else ""
     if not version or not wanted:
-        raise Refusal(f"this version of the plugin names no Mylla for {target()}. Update the plugin, or name a `mylla` by COMMONS_MYLLA")
-    url = release["url"].format(version=version, target=target())
+        raise Refusal(f"this version of the plugin names no {name} for {target()}. Update the plugin{other_way}")
+    url = release["url"].format(version=version, target=release.get("targets", {}).get(target(), target()))
     try:
         with urllib.request.urlopen(url, timeout=60) as answer:
             archive = answer.read()
     except OSError as error:
-        raise Refusal(f"{url} cannot be fetched: {error}. Try again, or name a `mylla` by COMMONS_MYLLA") from None
+        raise Refusal(f"{url} cannot be fetched: {error}. Try again{other_way}") from None
     if hashlib.sha256(archive).hexdigest() != wanted:
         raise Refusal(f"what {url} gave is not the file the plugin names, by its sha256; it was not kept. Tell the plugin's steward")
     with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
-        (found,) = [m for m in tar if m.isfile() and Path(m.name).name == "mylla"]
-        program = tar.extractfile(found).read()
-    path = xdg("XDG_DATA_HOME", "~/.local/share") / "commons" / "bin" / version / "mylla"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    handle, new = tempfile.mkstemp(dir=path.parent)
-    with open(handle, "wb") as file:
-        file.write(program)
-    os.chmod(new, 0o755)
-    os.replace(new, path)  # members of one account may fetch it at the same time
-    return path
+        found = {Path(m.name).name: tar.extractfile(m).read() for m in tar if m.isfile() and Path(m.name).name in programs}
+    folder.mkdir(parents=True, exist_ok=True)
+    for program in programs:
+        handle, new = tempfile.mkstemp(dir=folder)
+        with open(handle, "wb") as file:
+            file.write(found[program])
+        os.chmod(new, 0o755)
+        os.replace(new, folder / program)  # members of one account may fetch it at the same time
+    return folder
+
+
+def mylla_at() -> Path | None:
+    """The program if it is here already."""
+    path = Path(os.environ.get("COMMONS_MYLLA") or release_of("mylla")[2] / "mylla")
+    return path if os.environ.get("COMMONS_MYLLA") or path.is_file() else None
+
+
+def fetched_mylla() -> Path:
+    return mylla_at() or fetched("mylla") / "mylla"
 
 
 # --- one member ----------------------------------------------------------------------------------
@@ -185,29 +191,35 @@ class Member:
             time.sleep(0.1)
         raise Refusal(f"the daemon did not start; the end of {self.log} says why")
 
-    def runs(self, pid: int) -> bool:
-        """Whether the process is this member's daemon, and not another that has its number by now."""
+    @staticmethod
+    def runs(pid: int, mark: str) -> bool:
+        """Whether the process is the one with this mark in its command, and not another that has its number by now."""
         if Path("/proc/self/cmdline").exists():  # a container often has no `ps`
             line = Path(f"/proc/{pid}/cmdline")
             shown = line.read_bytes().replace(b"\0", b" ").decode(errors="replace") if line.exists() else ""
         else:
             shown = subprocess.run(["ps", "-ww", "-p", str(pid), "-o", "command="], capture_output=True, text=True).stdout
-        return f"--home {self.home} daemon" in shown
+        return mark in shown
 
-    def stop(self) -> bool:
-        noted = self.state / "daemon.pid"
+    def end(self, noted: Path, mark: str) -> bool:
+        """Ends the process that the file notes; says whether there was one."""
         pid = int(noted.read_text()) if noted.is_file() else 0
-        if not pid or not self.runs(pid):
-            if self.answers():
-                raise Refusal(f"a daemon answers for {self.id} that `commons` did not start; stop it where it was started")
+        if not pid or not self.runs(pid, mark):
             return False
         os.kill(pid, signal.SIGTERM)
         until = time.monotonic() + STOP_SECONDS
-        while self.runs(pid):
+        while self.runs(pid, mark):
             if time.monotonic() > until:
                 raise Refusal(f"process {pid} does not stop")
             time.sleep(0.1)
         return True
+
+    def stop(self) -> bool:
+        if self.end(self.state / "daemon.pid", f"--home {self.home} daemon"):
+            return True
+        if self.answers():
+            raise Refusal(f"a daemon answers for {self.id} that `commons` did not start; stop it where it was started")
+        return False
 
     def join(self, invitation: str) -> None:
         kept = self.state / "invitation"
