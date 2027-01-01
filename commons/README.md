@@ -26,8 +26,9 @@ A member's copy, key, and state lie in `${XDG_STATE_HOME:-~/.local/state}/common
 
 - The process lays back a file that is missing there or altered. It touches no other member's box.
 - After 300 files, 30 days, or 20 MiB of them, a full file takes their place, once it opened with the key and another copy has it. It holds the older states too, as long as all fits into 20 MiB.
-- The member's key is cut in two for each pair of keepers that `boxes/pairs` names, one line `<a> <b>` each. Two keepers of a pair together can open the box on a new machine; one alone learns nothing. **Whoever can read the state directories of both keepers of a pair can open the box.**
-- A changed `boxes/pairs`, or a changed key of a keeper, is said aloud and not followed until `commons box trust`.
+- The member's key is cut in two for each pair of keepers that `boxes/pairs` names, one line `<a> <b>` each. Whoever looks after the shared folder writes that list. Two keepers of a pair together can open the box on a new machine; one alone learns nothing. **Whoever can read the state directories of both keepers of a pair can open the box.**
+- A changed `boxes/pairs`, or a changed key of a keeper, is said aloud and not followed until `commons box trust`; the first one seen is followed.
+- After a recovery, `commons box` names each folder that was in the box until it is added again or dropped. If the process is found dead, it is started, and the member hears since when nothing was saved.
 - Whoever can read a member's state directory can read its box: a box hides nothing from others in the same account.
 - Mylla keeps what was deleted or replaced for 90 days in every copy, so the disk holds more than the boxes show.
 
